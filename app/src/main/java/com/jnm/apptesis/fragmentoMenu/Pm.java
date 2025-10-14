@@ -1,0 +1,250 @@
+package com.jnm.apptesis.fragmentoMenu;
+
+import android.graphics.Color;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+
+import com.github.mikephil.charting.charts.LineChart;
+import com.github.mikephil.charting.charts.PieChart;
+import com.github.mikephil.charting.components.XAxis;
+import com.github.mikephil.charting.data.Entry;
+import com.github.mikephil.charting.data.LineData;
+import com.github.mikephil.charting.data.LineDataSet;
+import com.github.mikephil.charting.data.PieData;
+import com.github.mikephil.charting.data.PieDataSet;
+import com.github.mikephil.charting.data.PieEntry;
+import com.jnm.apptesis.databinding.FragmentPmBinding;
+import com.jnm.apptesis.model.SensorData;
+import com.jnm.apptesis.utils.ExcelReader;
+import com.jnm.apptesis.utils.GoogleDriveManager;
+import com.jnm.apptesis.utils.RecommendationEngine;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class Pm extends Fragment {
+
+    private FragmentPmBinding binding;
+    private List<SensorData> sensorDataList;
+    private GoogleDriveManager driveManager;
+    private Handler mainHandler;
+
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        mainHandler = new Handler(Looper.getMainLooper());
+        driveManager = new GoogleDriveManager(requireContext());
+    }
+
+    @Nullable
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        binding = FragmentPmBinding.inflate(inflater, container, false);
+        return binding.getRoot();
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        setupClickListeners();
+        setupCharts();
+
+        // Cargar datos automáticamente al abrir el fragment
+        autoLoadData();
+    }
+
+    private void setupClickListeners() {
+        binding.btnLoadExcel.setOnClickListener(v -> autoLoadData());
+    }
+
+    private void autoLoadData() {
+        showToast("Descargando datos desde Google Drive...");
+        binding.btnLoadExcel.setEnabled(false);
+        binding.btnLoadExcel.setText("⏳ Descargando...");
+
+        driveManager.downloadLatestExcel(new GoogleDriveManager.DownloadCallback() {
+            @Override
+            public void onSuccess(byte[] fileData) {
+                mainHandler.post(() -> {
+                    sensorDataList = ExcelReader.readExcelFromBytes(fileData);
+
+                    if (sensorDataList.isEmpty()) {
+                        showToast("No se encontraron datos en el archivo");
+                    } else {
+                        updateUI();
+                        updateCharts();
+                        showToast("✅ Datos cargados: " + sensorDataList.size() + " registros");
+                    }
+
+                    binding.btnLoadExcel.setEnabled(true);
+                    binding.btnLoadExcel.setText("🔄 Actualizar Datos");
+                });
+            }
+
+            @Override
+            public void onError(String error) {
+                mainHandler.post(() -> {
+                    showToast("Error: " + error);
+                    binding.btnLoadExcel.setEnabled(true);
+                    binding.btnLoadExcel.setText("🔄 Reintentar");
+                });
+            }
+        });
+    }
+
+    private void showToast(String message) {
+        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+    }
+
+    private void updateUI() {
+        if (sensorDataList == null || sensorDataList.isEmpty()) return;
+
+        SensorData lastData = sensorDataList.get(sensorDataList.size() - 1);
+        float currentPM25 = lastData.getPm25();
+        float currentPM10 = lastData.getPm10();
+
+        binding.tvPm25Current.setText(String.format("%.1f µg/m³", currentPM25));
+        binding.tvPm10Current.setText(String.format("%.1f µg/m³", currentPM10));
+
+        String recommendation = RecommendationEngine.getPMRecommendation(currentPM25);
+        binding.tvPmRecommendation.setText(recommendation);
+
+        if (currentPM25 < 12) {
+            binding.tvPmStatus.setText("✅ Calidad del aire buena");
+        } else if (currentPM25 < 35.4) {
+            binding.tvPmStatus.setText("⚠️ Calidad moderada");
+        } else {
+            binding.tvPmStatus.setText("🚨 Calidad dañina");
+        }
+
+        float sum = 0, max = Float.MIN_VALUE, min = Float.MAX_VALUE;
+        for (SensorData data : sensorDataList) {
+            float pm25 = data.getPm25();
+            sum += pm25;
+            max = Math.max(max, pm25);
+            min = Math.min(min, pm25);
+        }
+        float avg = sum / sensorDataList.size();
+
+        binding.tvPm25Avg.setText(String.format("%.1f µg/m³", avg));
+        binding.tvPm25Max.setText(String.format("%.1f µg/m³", max));
+        binding.tvPm25Min.setText(String.format("%.1f µg/m³", min));
+    }
+
+    private void setupCharts() {
+        setupLineChart(binding.chartPmLine);
+        setupPieChart(binding.chartPmPie);
+    }
+
+    private void setupLineChart(LineChart chart) {
+        chart.getDescription().setEnabled(false);
+        chart.setDrawGridBackground(false);
+        chart.setTouchEnabled(true);
+        chart.setDragEnabled(true);
+        chart.setScaleEnabled(true);
+        chart.setPinchZoom(true);
+
+        XAxis xAxis = chart.getXAxis();
+        xAxis.setPosition(XAxis.XAxisPosition.BOTTOM);
+        xAxis.setDrawGridLines(false);
+    }
+
+    private void setupPieChart(PieChart chart) {
+        chart.getDescription().setEnabled(false);
+        chart.setDrawHoleEnabled(true);
+        chart.setHoleColor(Color.WHITE);
+        chart.setTransparentCircleRadius(61f);
+        chart.setDrawCenterText(true);
+        chart.setCenterText("Calidad\ndel Aire");
+    }
+
+    private void updateCharts() {
+        if (sensorDataList == null || sensorDataList.isEmpty()) return;
+
+        updateLineChart();
+        updatePieChart();
+    }
+
+    private void updateLineChart() {
+        ArrayList<Entry> entriesPM25 = new ArrayList<>();
+        ArrayList<Entry> entriesPM10 = new ArrayList<>();
+
+        for (int i = 0; i < sensorDataList.size(); i++) {
+            entriesPM25.add(new Entry(i, sensorDataList.get(i).getPm25()));
+            entriesPM10.add(new Entry(i, sensorDataList.get(i).getPm10()));
+        }
+
+        LineDataSet dataSetPM25 = new LineDataSet(entriesPM25, "PM2.5");
+        dataSetPM25.setColor(Color.rgb(156, 39, 176));
+        dataSetPM25.setLineWidth(2.5f);
+        dataSetPM25.setCircleColor(Color.rgb(156, 39, 176));
+        dataSetPM25.setCircleRadius(3f);
+        dataSetPM25.setDrawCircleHole(false);
+        dataSetPM25.setValueTextSize(10f);
+        dataSetPM25.setDrawFilled(true);
+        dataSetPM25.setFillColor(Color.rgb(156, 39, 176));
+        dataSetPM25.setFillAlpha(50);
+
+        LineDataSet dataSetPM10 = new LineDataSet(entriesPM10, "PM10");
+        dataSetPM10.setColor(Color.rgb(233, 30, 99));
+        dataSetPM10.setLineWidth(2.5f);
+        dataSetPM10.setCircleColor(Color.rgb(233, 30, 99));
+        dataSetPM10.setCircleRadius(3f);
+        dataSetPM10.setDrawCircleHole(false);
+        dataSetPM10.setValueTextSize(10f);
+
+        LineData lineData = new LineData(dataSetPM25, dataSetPM10);
+        binding.chartPmLine.setData(lineData);
+        binding.chartPmLine.animateX(1000);
+        binding.chartPmLine.invalidate();
+    }
+
+    private void updatePieChart() {
+        int good = 0, moderate = 0, unhealthy = 0, veryUnhealthy = 0;
+
+        for (SensorData data : sensorDataList) {
+            float pm25 = data.getPm25();
+            if (pm25 < 12) good++;
+            else if (pm25 < 35.4) moderate++;
+            else if (pm25 < 55.4) unhealthy++;
+            else veryUnhealthy++;
+        }
+
+        ArrayList<PieEntry> entries = new ArrayList<>();
+        if (good > 0) entries.add(new PieEntry(good, "Bueno"));
+        if (moderate > 0) entries.add(new PieEntry(moderate, "Moderado"));
+        if (unhealthy > 0) entries.add(new PieEntry(unhealthy, "Dañino"));
+        if (veryUnhealthy > 0) entries.add(new PieEntry(veryUnhealthy, "Muy Dañino"));
+
+        PieDataSet dataSet = new PieDataSet(entries, "");
+        dataSet.setColors(
+                Color.rgb(76, 175, 80),
+                Color.rgb(255, 193, 7),
+                Color.rgb(255, 152, 0),
+                Color.rgb(244, 67, 54)
+        );
+        dataSet.setValueTextSize(12f);
+        dataSet.setValueTextColor(Color.WHITE);
+
+        PieData pieData = new PieData(dataSet);
+        binding.chartPmPie.setData(pieData);
+        binding.chartPmPie.animateY(1000);
+        binding.chartPmPie.invalidate();
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        binding = null;
+    }
+}

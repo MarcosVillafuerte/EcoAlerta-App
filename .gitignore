@@ -1,0 +1,52 @@
+# AppTesis/.gitignore
+
+# Archivo de credenciales de Service Account ¡NUNCA SUBIR A GITHUB!
+app/src/main/res/raw/service_account
+
+# Google Services (Firebase, etc.)
+google-services.json
+
+# Archivos generados por el Build
+/build
+.gradle/
+*.apk
+*.ap_
+*.aab
+
+# Archivos de la Dalvik VM
+*.dex
+
+# Archivos de Clases de Java
+*.class
+
+# Archivos de logs
+*.log
+
+# Archivos locales de configuración (SDK path, etc)
+local.properties
+.env
+
+# Carpetas y archivos de Android Studio / IntelliJ
+*.iml
+.idea/
+.idea/workspace.xml
+.idea/libraries
+.idea/caches
+.idea/modules.xml
+.idea/navEditor.xml
+.idea/assetWizardSettings.xml
+
+# Archivos de sistema operativo (Mac, Windows)
+.DS_Store
+Thumbs.db
+
+# Otros archivos generados
+/captures
+.externalNativeBuild
+.cxx
+/gen
+/bin
+
+# Keystore files
+*.jks
+*.keystore

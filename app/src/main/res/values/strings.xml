@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Ecosystem</string>
+
+    <string name="navigation_drawer_open">Open navigation drawer</string>
+    <string name="navigation_drawer_close">Close navigation drawer</string>
+
+    <string name="desarrollador">Lista de Valores</string>
+
+    <string name="Inicio">Inicio</string>
+    <string name="CO2">CO2</string>
+    <string name="PM">PM - 2.5/10</string>
+    <string name="TempH">TMP/HUMEDAD</string>
+
+    <!-- TODO: Remove or change this placeholder text -->
+    <string name="hello_blank_fragment">Hello blank fragment</string>
+
+</resources>

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:context=".view.Carga">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/fondo_inicio"
+        android:orientation="vertical"
+        android:alpha="0.90">
+    </LinearLayout>
+
+
+    <TextView
+        android:id="@+id/TITULO"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="EcoAlerta"
+        android:textColor="#D44AE92E"
+        android:textSize="45sp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_bias="0.1"
+        />
+
+    <Button
+        android:id="@+id/OTRO"
+        android:layout_width="200dp"
+        android:layout_height="200dp"
+        android:alpha="0.45"
+        android:background="@drawable/rounded_button"
+        android:backgroundTint="#8B2746FA"
+        app:layout_constraintBottom_toBottomOf="@+id/Comenzar"
+        app:layout_constraintEnd_toEndOf="@+id/Comenzar"
+        app:layout_constraintHorizontal_bias="0.492"
+        app:layout_constraintStart_toStartOf="@+id/Comenzar"
+        app:layout_constraintTop_toTopOf="@+id/Comenzar"
+        app:layout_constraintVertical_bias="0.492"
+        />
+
+
+    <Button
+        android:id="@+id/Comenzar"
+        android:layout_width="135dp"
+        android:layout_height="135dp"
+        android:alpha="0.8"
+        android:background="@drawable/rounded_button"
+        android:backgroundTint="#4B6EFB"
+        android:text="INICIO"
+        android:textSize="25sp"
+        app:cornerRadius="30dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.489"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/TITULO"
+        app:layout_constraintVertical_bias="0.55" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
