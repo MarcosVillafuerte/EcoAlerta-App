@@ -1,29 +1,16 @@
-<?xml version="1.0" encoding="utf-8"?>
-<menu xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    tools:showIn="navigation_view">
-    <group
-        android:checkableBehavior="single">
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <group android:checkableBehavior="single">
         <item
-            android:id="@+id/Inicio"
-            android:title="@string/Inicio"
-
-            android:icon="@drawable/icon_one"/>
-
+            android:id="@+id/nav_inicio"
+            android:icon="@drawable/ic_home" android:title="Inicio" />
         <item
-            android:id="@+id/Co"
-            android:title="@string/CO2"
-            android:icon="@drawable/icon_two"/>
-
+            android:id="@+id/nav_co"
+            android:icon="@drawable/ic_cloud" android:title="CO₂" />
         <item
-            android:id="@+id/Pm"
-            android:title="@string/PM"
-            android:icon="@drawable/icon_three"/>
-
+            android:id="@+id/nav_pm"
+            android:icon="@drawable/ic_grain" android:title="Partículas PM2.5" />
         <item
-            android:id="@+id/TempH"
-            android:title="@string/TempH"
-            android:icon="@drawable/icon_four"/>
-
+            android:id="@+id/nav_temp_h"
+            android:icon="@drawable/ic_thermostat" android:title="Temperatura y Humedad" />
     </group>
 </menu>

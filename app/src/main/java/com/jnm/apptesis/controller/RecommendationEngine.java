@@ -1,4 +1,4 @@
-package com.jnm.apptesis.utils;
+package com.jnm.apptesis.controller;
 
 public class RecommendationEngine {
 

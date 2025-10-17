@@ -1,4 +1,4 @@
-package com.jnm.apptesis.fragmentoMenu;
+package com.jnm.apptesis.view.fragments;
 
 import android.graphics.Color;
 import android.os.Bundle;
@@ -24,9 +24,9 @@ import com.github.mikephil.charting.data.PieDataSet;
 import com.github.mikephil.charting.data.PieEntry;
 import com.jnm.apptesis.databinding.FragmentPmBinding;
 import com.jnm.apptesis.model.SensorData;
-import com.jnm.apptesis.utils.ExcelReader;
-import com.jnm.apptesis.utils.GoogleDriveManager;
-import com.jnm.apptesis.utils.RecommendationEngine;
+import com.jnm.apptesis.controller.ExcelReader;
+import com.jnm.apptesis.controller.GoogleDriveManager;
+import com.jnm.apptesis.controller.RecommendationEngine;
 
 import java.util.ArrayList;
 import java.util.List;

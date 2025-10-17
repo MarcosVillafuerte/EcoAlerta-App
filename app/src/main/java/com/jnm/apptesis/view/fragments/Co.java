@@ -1,5 +1,6 @@
-package com.jnm.apptesis.fragmentoMenu;
+package com.jnm.apptesis.view.fragments;
 
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
@@ -24,9 +25,10 @@ import com.github.mikephil.charting.data.LineData;
 import com.github.mikephil.charting.data.LineDataSet;
 import com.jnm.apptesis.databinding.FragmentCoBinding;
 import com.jnm.apptesis.model.SensorData;
-import com.jnm.apptesis.utils.ExcelReader;
-import com.jnm.apptesis.utils.GoogleDriveManager;
-import com.jnm.apptesis.utils.RecommendationEngine;
+import com.jnm.apptesis.controller.ExcelReader;
+import com.jnm.apptesis.controller.GoogleDriveManager;
+import com.jnm.apptesis.controller.RecommendationEngine;
+import com.jnm.apptesis.view.RecommendationDetailActivity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -65,6 +67,30 @@ public class Co extends Fragment {
 
     private void setupClickListeners() {
         binding.btnLoadExcel.setOnClickListener(v -> autoLoadData());
+
+        // AÑADE ESTO: Listener para la tarjeta de recomendación
+        binding.cardRecommendation.setOnClickListener(v -> {
+            if (sensorDataList != null && !sensorDataList.isEmpty()) {
+                // Obtenemos el último dato para decidir qué recomendación mostrar
+                SensorData lastData = sensorDataList.get(sensorDataList.size() - 1);
+                float currentCO2 = lastData.getCo2();
+
+                String level;
+                if (currentCO2 > 2000) {
+                    level = "high";
+                } else if (currentCO2 > 1000) {
+                    level = "medium";
+                } else {
+                    level = "low";
+                }
+
+                Intent intent = new Intent(getActivity(), RecommendationDetailActivity.class);
+                intent.putExtra(RecommendationDetailActivity.EXTRA_LEVEL, level);
+                startActivity(intent);
+            } else {
+                showToast("Carga primero los datos para ver más detalles.");
+            }
+        });
     }
 
     private void autoLoadData() {
