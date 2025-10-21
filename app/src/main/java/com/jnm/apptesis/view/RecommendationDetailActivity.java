@@ -77,4 +77,6 @@ public class RecommendationDetailActivity extends AppCompatActivity {
         }
         return super.onOptionsItemSelected(item);
     }
+
+
 }

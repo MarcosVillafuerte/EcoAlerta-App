@@ -65,4 +65,22 @@ public class RecommendationEngine {
         if (pm25Value < 55.4) return 0xFFFF9800;
         return 0xFFF44336;
     }
+    public static String getCO2Level(float co2Value) {
+        if (co2Value > 2000) {
+            return "high";
+        } else if (co2Value > 1000) {
+            return "medium";
+        } else {
+            return "low";
+        }
+    }
+    public static String getTempRecommendation(float temperature) {
+        if (temperature > 28) {
+            return "Hace calor. Busca sombra y mantente hidratado.";
+        } else if (temperature < 15) {
+            return "Hace frío. Abrígate bien al salir.";
+        } else {
+            return "La temperatura es agradable.";
+        }
+    }
 }

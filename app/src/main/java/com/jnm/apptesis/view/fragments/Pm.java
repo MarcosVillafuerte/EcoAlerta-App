@@ -56,21 +56,30 @@ public class Pm extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        setupClickListeners();
+
+        setupSwipeRefresh();
         setupCharts();
 
         // Cargar datos automáticamente al abrir el fragment
         autoLoadData();
     }
 
-    private void setupClickListeners() {
-        binding.btnLoadExcel.setOnClickListener(v -> autoLoadData());
+    private void setupSwipeRefresh() {
+        binding.swipeRefreshLayoutPm.setOnRefreshListener(() -> {
+            autoLoadData();
+        });
+
+        binding.swipeRefreshLayoutPm.setColorSchemeResources(
+                com.google.android.material.R.color.design_default_color_primary,
+                com.google.android.material.R.color.design_default_color_secondary,
+                com.google.android.material.R.color.design_default_color_error
+        );
     }
+
 
     private void autoLoadData() {
         showToast("Descargando datos desde Google Drive...");
-        binding.btnLoadExcel.setEnabled(false);
-        binding.btnLoadExcel.setText("⏳ Descargando...");
+        binding.swipeRefreshLayoutPm.setRefreshing(true);
 
         driveManager.downloadLatestExcel(new GoogleDriveManager.DownloadCallback() {
             @Override
@@ -83,11 +92,9 @@ public class Pm extends Fragment {
                     } else {
                         updateUI();
                         updateCharts();
-                        showToast("✅ Datos cargados: " + sensorDataList.size() + " registros");
+                        showToast("Datos cargados: " + sensorDataList.size() + " registros");
                     }
-
-                    binding.btnLoadExcel.setEnabled(true);
-                    binding.btnLoadExcel.setText("🔄 Actualizar Datos");
+                    binding.swipeRefreshLayoutPm.setRefreshing(false);
                 });
             }
 
@@ -95,15 +102,16 @@ public class Pm extends Fragment {
             public void onError(String error) {
                 mainHandler.post(() -> {
                     showToast("Error: " + error);
-                    binding.btnLoadExcel.setEnabled(true);
-                    binding.btnLoadExcel.setText("🔄 Reintentar");
+                    binding.swipeRefreshLayoutPm.setRefreshing(false);
                 });
             }
         });
     }
 
     private void showToast(String message) {
-        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+        if (isAdded() && getContext() != null) {
+            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void updateUI() {
@@ -119,26 +127,41 @@ public class Pm extends Fragment {
         String recommendation = RecommendationEngine.getPMRecommendation(currentPM25);
         binding.tvPmRecommendation.setText(recommendation);
 
+        // --- INICIO DE CAMBIO: Emojis eliminados ---
         if (currentPM25 < 12) {
-            binding.tvPmStatus.setText("✅ Calidad del aire buena");
+            binding.tvPmStatus.setText("Calidad del aire buena");
         } else if (currentPM25 < 35.4) {
-            binding.tvPmStatus.setText("⚠️ Calidad moderada");
+            binding.tvPmStatus.setText("Calidad moderada");
         } else {
-            binding.tvPmStatus.setText("🚨 Calidad dañina");
+            binding.tvPmStatus.setText("Calidad dañina");
         }
+        // --- FIN DE CAMBIO ---
 
-        float sum = 0, max = Float.MIN_VALUE, min = Float.MAX_VALUE;
+        float sum_pm25 = 0, max_pm25 = Float.MIN_VALUE, min_pm25 = Float.MAX_VALUE;
+        float sum_pm10 = 0, max_pm10 = Float.MIN_VALUE, min_pm10 = Float.MAX_VALUE;
+
         for (SensorData data : sensorDataList) {
             float pm25 = data.getPm25();
-            sum += pm25;
-            max = Math.max(max, pm25);
-            min = Math.min(min, pm25);
-        }
-        float avg = sum / sensorDataList.size();
+            sum_pm25 += pm25;
+            max_pm25 = Math.max(max_pm25, pm25);
+            min_pm25 = Math.min(min_pm25, pm25);
 
-        binding.tvPm25Avg.setText(String.format("%.1f µg/m³", avg));
-        binding.tvPm25Max.setText(String.format("%.1f µg/m³", max));
-        binding.tvPm25Min.setText(String.format("%.1f µg/m³", min));
+            float pm10 = data.getPm10();
+            sum_pm10 += pm10;
+            max_pm10 = Math.max(max_pm10, pm10);
+            min_pm10 = Math.min(min_pm10, pm10);
+        }
+
+        float avg_pm25 = sum_pm25 / sensorDataList.size();
+        float avg_pm10 = sum_pm10 / sensorDataList.size();
+
+        binding.tvPm25Avg.setText(String.format("%.1f µg/m³", avg_pm25));
+        binding.tvPm25Max.setText(String.format("%.1f µg/m³", max_pm25));
+        binding.tvPm25Min.setText(String.format("%.1f µg/m³", min_pm25));
+
+        binding.tvPm10Avg.setText(String.format("%.1f µg/m³", avg_pm10));
+        binding.tvPm10Max.setText(String.format("%.1f µg/m³", max_pm10));
+        binding.tvPm10Min.setText(String.format("%.1f µg/m³", min_pm10));
     }
 
     private void setupCharts() {
