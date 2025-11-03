@@ -102,16 +102,19 @@ public class Co extends Fragment {
                 SensorData lastData = sensorDataList.get(sensorDataList.size() - 1);
                 float currentCO2 = lastData.getCo2();
 
-                // Determinar nivel basado en el valor actual
-                String level = RecommendationEngine.getCO2Level(currentCO2); // Usar RecommendationEngine si es posible
-
+                // Crear Intent para abrir la actividad de detalle
                 Intent intent = new Intent(getActivity(), RecommendationDetailActivity.class);
-                intent.putExtra(RecommendationDetailActivity.EXTRA_LEVEL, level); // Pasar el nivel calculado
-                intent.putExtra("pollutant_type", "CO2"); // Identificar el contaminante
-                // Opcional: Pasar valor actual y estado si la Activity los necesita
-                intent.putExtra("current_value", currentCO2);
-                intent.putExtra("status_text", binding.tvCo2Status.getText().toString());
-                startActivity(intent);
+
+                // --- CORRECCIÓN AQUÍ ---
+                // Pasamos el TIPO de parámetro (CO2) y el VALOR numérico actual
+                intent.putExtra(RecommendationDetailActivity.EXTRA_PARAM_TYPE, RecommendationDetailActivity.TYPE_CO2);
+                intent.putExtra(RecommendationDetailActivity.EXTRA_VALUE, currentCO2);
+                // --- FIN CORRECCIÓN ---
+
+                // Ya no es necesario pasar 'level' o 'pollutant_type'/'status_text'
+                // porque la nueva Activity los determinará a partir del VALOR.
+
+                startActivity(intent); // Iniciar la actividad
             } else {
                 showToast("Carga los datos para ver recomendaciones.");
             }

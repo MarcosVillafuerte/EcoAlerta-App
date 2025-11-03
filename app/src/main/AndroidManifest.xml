@@ -34,7 +34,7 @@
             android:theme="@style/AppTheme.NoActionBar" />
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyAFnXMUj5hXKI2a_ZNimFvW1hJR3wJ-JUk" />
+            android:value="${mapsApiKey}" />
     </application>
 
 </manifest>

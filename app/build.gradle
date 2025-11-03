@@ -6,6 +6,12 @@ android {
     namespace 'com.jnm.apptesis'
     compileSdk 36
 
+    Properties properties = new Properties()
+    File localPropsFile = project.rootProject.file('local.properties')
+    if (localPropsFile.exists()) {
+        properties.load(new FileInputStream(localPropsFile))
+    }
+
     defaultConfig {
         applicationId "com.jnm.apptesis"
         minSdk 26
@@ -14,6 +20,11 @@ android {
         versionName "1.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        manifestPlaceholders = [
+                mapsApiKey: properties.getProperty('MAPS_API_KEY', 'DEFAULT_KEY')
+        ]
+
     }
 
     buildTypes {

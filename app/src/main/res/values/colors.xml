@@ -2,4 +2,15 @@
 <resources>
     <color name="colorPrimary">#00BCD4</color> <color name="colorPrimaryDark">#0097A7</color> <color name="colorAccent">#FFC107</color> <color name="background_light">#FFFFFF</color> <color name="background_grey">#F5F5F5</color> <color name="text_primary">#212121</color> <color name="text_secondary">#757575</color> <color name="white">#FFFFFFFF</color>
     <color name="black">#FF000000</color> <color name="color_good">#4CAF50</color><color name="color_moderate">#FFC107</color><color name="status_bad">#C62828</color><color name="status_moderate">#F9A825</color><color name="status_good">#2E7D32</color>
+    <color name="colorFondo">#F5F5F5</color>
+
+    <color name="aire_bueno_fondo">#E8F5E9</color>
+    <color name="aire_bueno_texto_icono">#1B5E20</color>
+
+    <color name="aire_moderado_fondo">#FFF9C4</color>
+    <color name="aire_moderado_texto_icono">#F9A825</color>
+
+    <color name="aire_malo_fondo">#FFEBEE</color>
+    <color name="aire_malo_texto_icono">#B71C1C</color>
+    <color name="color_error_fondo">#B71C1C</color> <color name="color_error_texto">#FFFFFF</color>
 </resources>
