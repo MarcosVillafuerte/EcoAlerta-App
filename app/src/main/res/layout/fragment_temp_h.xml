@@ -388,7 +388,52 @@
             </androidx.cardview.widget.CardView>
 
             <androidx.cardview.widget.CardView
-                android:id="@+id/card_recommendation_temp_h"
+                android:id="@+id/card_recommendation_temp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?android:attr/selectableItemBackground"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="4dp">
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:id="@+id/tv_rec_title_temp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Recomendaciones (Temperatura)"
+                        android:textColor="@color/text_primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_alignTop="@id/tv_rec_title_temp"
+                        android:layout_alignBottom="@id/tv_rec_title_temp"
+                        android:layout_alignParentEnd="true"
+                        android:src="@drawable/ic_arrow_forward"
+                        app:tint="@color/colorPrimary" />
+
+                    <TextView
+                        android:id="@+id/tv_temp_recommendation"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_below="@id/tv_rec_title_temp"
+                        android:layout_marginTop="8dp"
+                        android:text="Ver recomendaciones de confort térmico."
+                        android:textColor="@color/text_secondary"
+                        android:textSize="14sp" />
+                </RelativeLayout>
+            </androidx.cardview.widget.CardView>
+
+            <androidx.cardview.widget.CardView
+                android:id="@+id/card_recommendation_humidity"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -404,11 +449,10 @@
                     android:padding="16dp">
 
                     <TextView
-                        android:id="@+id/tv_rec_title_temp_h"
+                        android:id="@+id/tv_rec_title_humidity"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_alignParentStart="true"
-                        android:text="Recomendaciones"
+                        android:text="Recomendaciones (Humedad)"
                         android:textColor="@color/text_primary"
                         android:textSize="18sp"
                         android:textStyle="bold" />
@@ -416,19 +460,19 @@
                     <ImageView
                         android:layout_width="24dp"
                         android:layout_height="24dp"
-                        android:layout_alignTop="@id/tv_rec_title_temp_h"
-                        android:layout_alignBottom="@id/tv_rec_title_temp_h"
+                        android:layout_alignTop="@id/tv_rec_title_humidity"
+                        android:layout_alignBottom="@id/tv_rec_title_humidity"
                         android:layout_alignParentEnd="true"
                         android:src="@drawable/ic_arrow_forward"
                         app:tint="@color/colorPrimary" />
 
                     <TextView
-                        android:id="@+id/tv_temp_h_recommendation"
+                        android:id="@+id/tv_humidity_recommendation"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_below="@id/tv_rec_title_temp_h"
+                        android:layout_below="@id/tv_rec_title_humidity"
                         android:layout_marginTop="8dp"
-                        android:text="Cargando recomendaciones..."
+                        android:text="Ver recomendaciones de humedad."
                         android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
 

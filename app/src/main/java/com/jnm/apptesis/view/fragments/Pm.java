@@ -1,5 +1,6 @@
 package com.jnm.apptesis.view.fragments;
 
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
@@ -11,6 +12,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.github.mikephil.charting.charts.LineChart;
@@ -27,9 +29,12 @@ import com.jnm.apptesis.model.SensorData;
 import com.jnm.apptesis.controller.ExcelReader;
 import com.jnm.apptesis.controller.GoogleDriveManager;
 import com.jnm.apptesis.controller.RecommendationEngine;
+import com.jnm.apptesis.view.RecommendationDetailActivity;
+import com.jnm.apptesis.R; // <-- Esta línea es correcta
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale; // <-- Importar Locale para String.format
 
 public class Pm extends Fragment {
 
@@ -37,6 +42,10 @@ public class Pm extends Fragment {
     private List<SensorData> sensorDataList;
     private GoogleDriveManager driveManager;
     private Handler mainHandler;
+
+    private String currentPmStatus = "SIN DATOS";
+    private String currentPmValue = "-- µg/m³";
+
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -50,6 +59,16 @@ public class Pm extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
         binding = FragmentPmBinding.inflate(inflater, container, false);
+
+        binding.cardRecommendationPm.setOnClickListener(v -> {
+            Intent intent = new Intent(getActivity(), RecommendationDetailActivity.class);
+            intent.putExtra("RECOMMENDATION_TYPE", "PM25");
+            intent.putExtra("CURRENT_STATUS", currentPmStatus); // <-- AÑADIDO
+            intent.putExtra("CURRENT_VALUE", currentPmValue);   // <-- AÑADIDO
+            startActivity(intent);
+        });
+        // --- FIN DEL CAMBIO ---
+
         return binding.getRoot();
     }
 
@@ -59,26 +78,23 @@ public class Pm extends Fragment {
 
         setupSwipeRefresh();
         setupCharts();
-
-        // Cargar datos automáticamente al abrir el fragment
         autoLoadData();
     }
 
     private void setupSwipeRefresh() {
-        binding.swipeRefreshLayoutPm.setOnRefreshListener(() -> {
-            autoLoadData();
-        });
-
+        binding.swipeRefreshLayoutPm.setOnRefreshListener(this::autoLoadData);
+        // Usar los colores de tu app
         binding.swipeRefreshLayoutPm.setColorSchemeResources(
-                com.google.android.material.R.color.design_default_color_primary,
-                com.google.android.material.R.color.design_default_color_secondary,
-                com.google.android.material.R.color.design_default_color_error
+                R.color.colorPrimary,
+                R.color.colorAccent
         );
     }
 
 
     private void autoLoadData() {
-        showToast("Descargando datos desde Google Drive...");
+        if (!binding.swipeRefreshLayoutPm.isRefreshing()) {
+            showToast("Descargando datos...");
+        }
         binding.swipeRefreshLayoutPm.setRefreshing(true);
 
         driveManager.downloadLatestExcel(new GoogleDriveManager.DownloadCallback() {
@@ -87,8 +103,9 @@ public class Pm extends Fragment {
                 mainHandler.post(() -> {
                     sensorDataList = ExcelReader.readExcelFromBytes(fileData);
 
-                    if (sensorDataList.isEmpty()) {
-                        showToast("No se encontraron datos en el archivo");
+                    if (sensorDataList == null || sensorDataList.isEmpty()) {
+                        showToast("No se encontraron datos válidos.");
+                        clearUI(); // <-- AÑADIDO: Limpiar UI si no hay datos
                     } else {
                         updateUI();
                         updateCharts();
@@ -103,10 +120,41 @@ public class Pm extends Fragment {
                 mainHandler.post(() -> {
                     showToast("Error: " + error);
                     binding.swipeRefreshLayoutPm.setRefreshing(false);
+                    clearUI(); // <-- AÑADIDO: Limpiar UI en error
                 });
             }
         });
     }
+
+    // --- AÑADIDO: Método clearUI ---
+    private void clearUI() {
+        binding.tvPm25Current.setText("-- µg/m³");
+        binding.tvPm10Current.setText("-- µg/m³");
+        binding.tvPmStatus.setText("Sin datos");
+        binding.tvPmRecommendation.setText("No hay datos disponibles.");
+
+        binding.tvPm25Avg.setText("-- µg/m³");
+        binding.tvPm25Max.setText("-- µg/m³");
+        binding.tvPm25Min.setText("-- µg/m³");
+        binding.tvPm10Avg.setText("-- µg/m³");
+        binding.tvPm10Max.setText("-- µg/m³");
+        binding.tvPm10Min.setText("-- µg/m³");
+
+        currentPmStatus = "SIN DATOS";
+        currentPmValue = "-- µg/m³";
+
+        // Limpiar gráficos
+        if (binding != null) {
+            binding.chartPmLine.clear();
+            binding.chartPmLine.setNoDataText("Esperando datos...");
+            binding.chartPmLine.invalidate();
+            binding.chartPmPie.clear();
+            binding.chartPmPie.setNoDataText("Esperando datos...");
+            binding.chartPmPie.invalidate();
+        }
+    }
+
+
 
     private void showToast(String message) {
         if (isAdded() && getContext() != null) {
@@ -115,53 +163,84 @@ public class Pm extends Fragment {
     }
 
     private void updateUI() {
-        if (sensorDataList == null || sensorDataList.isEmpty()) return;
+        if (sensorDataList == null || sensorDataList.isEmpty()) {
+            clearUI();
+            return;
+        }
 
         SensorData lastData = sensorDataList.get(sensorDataList.size() - 1);
         float currentPM25 = lastData.getPm25();
         float currentPM10 = lastData.getPm10();
 
-        binding.tvPm25Current.setText(String.format("%.1f µg/m³", currentPM25));
-        binding.tvPm10Current.setText(String.format("%.1f µg/m³", currentPM10));
+        // --- CAMBIO: Guardar valor y estado en las variables ---
+        currentPmValue = String.format(Locale.US, "%.1f µg/m³", currentPM25);
+        binding.tvPm25Current.setText(currentPmValue);
+        binding.tvPm10Current.setText(String.format(Locale.US, "%.1f µg/m³", currentPM10));
 
         String recommendation = RecommendationEngine.getPMRecommendation(currentPM25);
         binding.tvPmRecommendation.setText(recommendation);
 
-        // --- INICIO DE CAMBIO: Emojis eliminados ---
+        // Asignar el estado (para el Intent)
         if (currentPM25 < 12) {
             binding.tvPmStatus.setText("Calidad del aire buena");
+            currentPmStatus = "BUENO";
         } else if (currentPM25 < 35.4) {
             binding.tvPmStatus.setText("Calidad moderada");
+            currentPmStatus = "MODERADO";
         } else {
             binding.tvPmStatus.setText("Calidad dañina");
+            currentPmStatus = "MALO";
         }
-        // --- FIN DE CAMBIO ---
+        // --- FIN DEL CAMBIO ---
+
 
         float sum_pm25 = 0, max_pm25 = Float.MIN_VALUE, min_pm25 = Float.MAX_VALUE;
         float sum_pm10 = 0, max_pm10 = Float.MIN_VALUE, min_pm10 = Float.MAX_VALUE;
 
+        // --- CAMBIO: Comprobación de NaN ---
+        int validPm25Count = 0;
+        int validPm10Count = 0;
+
         for (SensorData data : sensorDataList) {
             float pm25 = data.getPm25();
-            sum_pm25 += pm25;
-            max_pm25 = Math.max(max_pm25, pm25);
-            min_pm25 = Math.min(min_pm25, pm25);
+            if (!Float.isNaN(pm25)) {
+                sum_pm25 += pm25;
+                max_pm25 = Math.max(max_pm25, pm25);
+                min_pm25 = Math.min(min_pm25, pm25);
+                validPm25Count++;
+            }
 
             float pm10 = data.getPm10();
-            sum_pm10 += pm10;
-            max_pm10 = Math.max(max_pm10, pm10);
-            min_pm10 = Math.min(min_pm10, pm10);
+            if (!Float.isNaN(pm10)) {
+                sum_pm10 += pm10;
+                max_pm10 = Math.max(max_pm10, pm10);
+                min_pm10 = Math.min(min_pm10, pm10);
+                validPm10Count++;
+            }
         }
 
-        float avg_pm25 = sum_pm25 / sensorDataList.size();
-        float avg_pm10 = sum_pm10 / sensorDataList.size();
+        if (validPm25Count > 0) {
+            float avg_pm25 = sum_pm25 / validPm25Count;
+            binding.tvPm25Avg.setText(String.format(Locale.US, "%.1f µg/m³", avg_pm25));
+            binding.tvPm25Max.setText(String.format(Locale.US, "%.1f µg/m³", max_pm25));
+            binding.tvPm25Min.setText(String.format(Locale.US, "%.1f µg/m³", min_pm25));
+        } else {
+            binding.tvPm25Avg.setText("-- µg/m³");
+            binding.tvPm25Max.setText("-- µg/m³");
+            binding.tvPm25Min.setText("-- µg/m³");
+        }
 
-        binding.tvPm25Avg.setText(String.format("%.1f µg/m³", avg_pm25));
-        binding.tvPm25Max.setText(String.format("%.1f µg/m³", max_pm25));
-        binding.tvPm25Min.setText(String.format("%.1f µg/m³", min_pm25));
+        if (validPm10Count > 0) {
+            float avg_pm10 = sum_pm10 / validPm10Count;
+            binding.tvPm10Avg.setText(String.format(Locale.US, "%.1f µg/m³", avg_pm10));
+            binding.tvPm10Max.setText(String.format(Locale.US, "%.1f µg/m³", max_pm10));
+            binding.tvPm10Min.setText(String.format(Locale.US, "%.1f µg/m³", min_pm10));
+        } else {
+            binding.tvPm10Avg.setText("-- µg/m³");
+            binding.tvPm10Max.setText("-- µg/m³");
+            binding.tvPm10Min.setText("-- µg/m³");
+        }
 
-        binding.tvPm10Avg.setText(String.format("%.1f µg/m³", avg_pm10));
-        binding.tvPm10Max.setText(String.format("%.1f µg/m³", max_pm10));
-        binding.tvPm10Min.setText(String.format("%.1f µg/m³", min_pm10));
     }
 
     private void setupCharts() {
@@ -176,10 +255,12 @@ public class Pm extends Fragment {
         chart.setDragEnabled(true);
         chart.setScaleEnabled(true);
         chart.setPinchZoom(true);
+        chart.setNoDataText("Cargando datos...");
 
         XAxis xAxis = chart.getXAxis();
         xAxis.setPosition(XAxis.XAxisPosition.BOTTOM);
         xAxis.setDrawGridLines(false);
+        xAxis.setDrawLabels(false);
     }
 
     private void setupPieChart(PieChart chart) {
@@ -189,10 +270,14 @@ public class Pm extends Fragment {
         chart.setTransparentCircleRadius(61f);
         chart.setDrawCenterText(true);
         chart.setCenterText("Calidad\ndel Aire");
+        chart.setNoDataText("Cargando datos...");
     }
 
     private void updateCharts() {
-        if (sensorDataList == null || sensorDataList.isEmpty()) return;
+        if (sensorDataList == null || sensorDataList.isEmpty()) {
+            clearUI();
+            return;
+        }
 
         updateLineChart();
         updatePieChart();
@@ -203,30 +288,41 @@ public class Pm extends Fragment {
         ArrayList<Entry> entriesPM10 = new ArrayList<>();
 
         for (int i = 0; i < sensorDataList.size(); i++) {
-            entriesPM25.add(new Entry(i, sensorDataList.get(i).getPm25()));
-            entriesPM10.add(new Entry(i, sensorDataList.get(i).getPm10()));
+            float pm25 = sensorDataList.get(i).getPm25();
+            if (!Float.isNaN(pm25)) { // Comprobar NaN
+                entriesPM25.add(new Entry(i, pm25));
+            }
+            float pm10 = sensorDataList.get(i).getPm10();
+            if (!Float.isNaN(pm10)) { // Comprobar NaN
+                entriesPM10.add(new Entry(i, pm10));
+            }
         }
 
         LineDataSet dataSetPM25 = new LineDataSet(entriesPM25, "PM2.5");
-        dataSetPM25.setColor(Color.rgb(156, 39, 176));
+        dataSetPM25.setColor(ContextCompat.getColor(getContext(), R.color.colorPrimaryDark));
         dataSetPM25.setLineWidth(2.5f);
-        dataSetPM25.setCircleColor(Color.rgb(156, 39, 176));
+        dataSetPM25.setCircleColor(ContextCompat.getColor(getContext(), R.color.colorPrimaryDark));
         dataSetPM25.setCircleRadius(3f);
         dataSetPM25.setDrawCircleHole(false);
         dataSetPM25.setValueTextSize(10f);
         dataSetPM25.setDrawFilled(true);
-        dataSetPM25.setFillColor(Color.rgb(156, 39, 176));
+        dataSetPM25.setFillColor(ContextCompat.getColor(getContext(), R.color.colorPrimaryDark));
         dataSetPM25.setFillAlpha(50);
+        dataSetPM25.setDrawValues(false); // Ocultar valores en el gráfico de línea
 
         LineDataSet dataSetPM10 = new LineDataSet(entriesPM10, "PM10");
-        dataSetPM10.setColor(Color.rgb(233, 30, 99));
+        dataSetPM10.setColor(ContextCompat.getColor(getContext(), R.color.colorAccent));
         dataSetPM10.setLineWidth(2.5f);
-        dataSetPM10.setCircleColor(Color.rgb(233, 30, 99));
+        dataSetPM10.setCircleColor(ContextCompat.getColor(getContext(), R.color.colorAccent));
         dataSetPM10.setCircleRadius(3f);
         dataSetPM10.setDrawCircleHole(false);
         dataSetPM10.setValueTextSize(10f);
+        dataSetPM10.setDrawValues(false); // Ocultar valores
 
-        LineData lineData = new LineData(dataSetPM25, dataSetPM10);
+        LineData lineData = new LineData();
+        if (!entriesPM25.isEmpty()) lineData.addDataSet(dataSetPM25);
+        if (!entriesPM10.isEmpty()) lineData.addDataSet(dataSetPM10);
+
         binding.chartPmLine.setData(lineData);
         binding.chartPmLine.animateX(1000);
         binding.chartPmLine.invalidate();
@@ -237,6 +333,8 @@ public class Pm extends Fragment {
 
         for (SensorData data : sensorDataList) {
             float pm25 = data.getPm25();
+            if (Float.isNaN(pm25)) continue; // Saltar valores NaN
+
             if (pm25 < 12) good++;
             else if (pm25 < 35.4) moderate++;
             else if (pm25 < 55.4) unhealthy++;
@@ -249,12 +347,20 @@ public class Pm extends Fragment {
         if (unhealthy > 0) entries.add(new PieEntry(unhealthy, "Dañino"));
         if (veryUnhealthy > 0) entries.add(new PieEntry(veryUnhealthy, "Muy Dañino"));
 
+        if (entries.isEmpty()) { // Si no hay datos, limpiar
+            binding.chartPmPie.clear();
+            binding.chartPmPie.setNoDataText("Sin datos para el gráfico.");
+            binding.chartPmPie.invalidate();
+            return;
+        }
+
         PieDataSet dataSet = new PieDataSet(entries, "");
+        // Usar los colores de estado de colors.xml
         dataSet.setColors(
-                Color.rgb(76, 175, 80),
-                Color.rgb(255, 193, 7),
-                Color.rgb(255, 152, 0),
-                Color.rgb(244, 67, 54)
+                ContextCompat.getColor(getContext(), R.color.status_good),
+                ContextCompat.getColor(getContext(), R.color.status_moderate),
+                ContextCompat.getColor(getContext(), R.color.status_bad),
+                Color.rgb(244, 67, 54) // Dejar este rojo oscuro para "Muy Dañino"
         );
         dataSet.setValueTextSize(12f);
         dataSet.setValueTextColor(Color.WHITE);

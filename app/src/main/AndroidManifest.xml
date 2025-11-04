@@ -17,7 +17,8 @@
         android:theme="@style/Theme.AppTesis">
         <activity
             android:name=".view.RecommendationDetailActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:theme="@style/Theme.AppTesis.LightOnly"/>
         <activity
             android:name=".view.Carga"
             android:exported="true"

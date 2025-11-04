@@ -1,11 +1,12 @@
 package com.jnm.apptesis.view.fragments;
 
 import android.content.Intent;
-import android.graphics.Color; // Importar Color si se usa para gráficos
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Log; // Importar Log si lo usas
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,7 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout; // Importar SwipeRefreshLayout si no estaba
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.github.mikephil.charting.charts.BarChart;
 import com.github.mikephil.charting.charts.LineChart;
@@ -26,9 +27,9 @@ import com.github.mikephil.charting.data.BarEntry;
 import com.github.mikephil.charting.data.Entry;
 import com.github.mikephil.charting.data.LineData;
 import com.github.mikephil.charting.data.LineDataSet;
-import com.github.mikephil.charting.formatter.IndexAxisValueFormatter; // Para BarChart
-import com.github.mikephil.charting.formatter.ValueFormatter; // Para formatear valores
-import com.github.mikephil.charting.utils.Utils; // Si usas degradados
+import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
+import com.github.mikephil.charting.formatter.ValueFormatter;
+import com.github.mikephil.charting.utils.Utils;
 import com.jnm.apptesis.R;
 import com.jnm.apptesis.controller.ExcelReader;
 import com.jnm.apptesis.controller.GoogleDriveManager;
@@ -37,15 +38,15 @@ import com.jnm.apptesis.databinding.FragmentCoBinding;
 import com.jnm.apptesis.model.SensorData;
 import com.jnm.apptesis.view.RecommendationDetailActivity;
 
-import java.time.LocalDateTime; // Necesario para BarChart por hora
-import java.time.format.DateTimeFormatter; // Necesario para BarChart por hora
-import java.time.format.DateTimeParseException; // Necesario para BarChart por hora
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.HashMap; // Necesario para BarChart por hora
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map; // Necesario para BarChart por hora
-import java.util.stream.Collectors; // Necesario para BarChart por hora
+import java.util.Map;
+import java.util.stream.Collectors;
 
 public class Co extends Fragment {
 
@@ -54,10 +55,11 @@ public class Co extends Fragment {
     private GoogleDriveManager driveManager;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
-    private int colorPrimary; // Para colores de gráficos
-    private static final String TAG = "CoFragment"; // Para logs
+    private String currentCo2Status = "SIN DATOS";
+    private String currentCo2Value = "-- ppm";
 
-    // Formato del timestamp del Excel. ¡Asegúrate que coincida!
+    private int colorPrimary;
+    private static final String TAG = "CoFragment";
     private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("MM/dd/yyyy HH:mm");
 
     @Override
@@ -65,8 +67,7 @@ public class Co extends Fragment {
         super.onCreate(savedInstanceState);
         if (getContext() != null) {
             driveManager = new GoogleDriveManager(requireContext());
-            colorPrimary = ContextCompat.getColor(getContext(), R.color.colorPrimary); // Obtener color primario
-            // Inicializar Utils si usas degradados
+            colorPrimary = ContextCompat.getColor(getContext(), R.color.colorPrimary);
             Utils.init(getContext());
         }
     }
@@ -81,43 +82,32 @@ public class Co extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        setupSwipeToRefresh(); // Renombrado de tu versión
-        setupClickListeners();
+        setupSwipeToRefresh();
+        setupClickListeners(); // <-- Aquí está el error que vamos a corregir
         setupCharts();
-        loadData(); // Carga inicial de datos
+        loadData();
     }
 
     private void setupSwipeToRefresh() {
-        if (getContext() != null && binding != null) { // Añadir check de binding
-            // Usar colorPrimary como color base para la animación
+        if (getContext() != null && binding != null) {
             binding.swipeRefreshLayout.setColorSchemeColors(colorPrimary);
             binding.swipeRefreshLayout.setOnRefreshListener(this::loadData);
         }
     }
 
     private void setupClickListeners() {
-        // Tu lógica de click listeners no necesita cambios para el color
         binding.cardRecommendation.setOnClickListener(v -> {
-            if (sensorDataList != null && !sensorDataList.isEmpty()) {
-                SensorData lastData = sensorDataList.get(sensorDataList.size() - 1);
-                float currentCO2 = lastData.getCo2();
 
-                // Crear Intent para abrir la actividad de detalle
-                Intent intent = new Intent(getActivity(), RecommendationDetailActivity.class);
+            // --- CAMBIO 2: Corregir el Intent para usar las claves de String ---
+            Intent intent = new Intent(getActivity(), RecommendationDetailActivity.class);
 
-                // --- CORRECCIÓN AQUÍ ---
-                // Pasamos el TIPO de parámetro (CO2) y el VALOR numérico actual
-                intent.putExtra(RecommendationDetailActivity.EXTRA_PARAM_TYPE, RecommendationDetailActivity.TYPE_CO2);
-                intent.putExtra(RecommendationDetailActivity.EXTRA_VALUE, currentCO2);
-                // --- FIN CORRECCIÓN ---
+            // Usar las claves de String que SÍ existen en RecommendationDetailActivity
+            intent.putExtra("RECOMMENDATION_TYPE", "CO2");
+            intent.putExtra("CURRENT_STATUS", currentCo2Status); // Usar la variable de estado
+            intent.putExtra("CURRENT_VALUE", currentCo2Value);   // Usar la variable de valor formateado
 
-                // Ya no es necesario pasar 'level' o 'pollutant_type'/'status_text'
-                // porque la nueva Activity los determinará a partir del VALOR.
-
-                startActivity(intent); // Iniciar la actividad
-            } else {
-                showToast("Carga los datos para ver recomendaciones.");
-            }
+            startActivity(intent);
+            // --- FIN DEL CAMBIO ---
         });
     }
 
@@ -126,24 +116,23 @@ public class Co extends Fragment {
         if (binding != null) {
             binding.swipeRefreshLayout.setRefreshing(true);
         } else {
-            return; // Salir si binding es null
+            return;
         }
-
 
         driveManager.downloadLatestExcel(new GoogleDriveManager.DownloadCallback() {
             @Override
             public void onSuccess(byte[] fileData) {
                 mainHandler.post(() -> {
-                    if (binding == null) return; // Comprobar binding de nuevo
+                    if (binding == null) return;
                     sensorDataList = ExcelReader.readExcelFromBytes(fileData);
                     if (sensorDataList == null || sensorDataList.isEmpty()) {
                         showToast("No se encontraron datos.");
-                        clearUI(); // Limpiar UI si no hay datos
+                        clearUI();
                     } else {
                         Log.d(TAG, "Datos CO2 cargados: " + sensorDataList.size());
-                        updateUI(); // Actualizar UI (que ahora llama a updateStatistics)
-                        updateCharts(); // Actualizar gráficos
-                        showToast("Datos actualizados."); // Quitado el emoji ✅
+                        updateUI();
+                        updateCharts();
+                        showToast("Datos actualizados.");
                     }
                     binding.swipeRefreshLayout.setRefreshing(false);
                 });
@@ -156,13 +145,12 @@ public class Co extends Fragment {
                     Log.e(TAG, "Error descarga CO2: " + error);
                     showToast("Error al descargar datos");
                     binding.swipeRefreshLayout.setRefreshing(false);
-                    clearUI(); // Limpiar UI en caso de error
+                    clearUI();
                 });
             }
         });
     }
 
-    // Método para limpiar la UI y los gráficos
     private void clearUI() {
         binding.tvCo2Current.setText("-- ppm");
         binding.tvCo2Status.setText("Sin datos");
@@ -170,6 +158,11 @@ public class Co extends Fragment {
         binding.tvCo2Max.setText("-- ppm");
         binding.tvCo2Min.setText("-- ppm");
         binding.tvCo2Recommendation.setText("No hay datos disponibles.");
+
+        // <-- CAMBIO: Resetear variables de estado
+        currentCo2Status = "SIN DATOS";
+        currentCo2Value = "-- ppm";
+
         if (binding != null) {
             binding.chartCo2Line.clear();
             binding.chartCo2Line.setNoDataText("Esperando datos...");
@@ -177,53 +170,61 @@ public class Co extends Fragment {
             binding.chartCo2Bar.clear();
             binding.chartCo2Bar.setNoDataText("Esperando datos...");
             binding.chartCo2Bar.invalidate();
-            // Asegurar que el fondo vuelva al color primario
             binding.headerCo2Background.setBackgroundColor(colorPrimary);
         }
     }
 
 
     private void updateUI() {
-        // Comprobaciones iniciales
         if (sensorDataList == null || sensorDataList.isEmpty() || getContext() == null || binding == null) {
-            clearUI(); // Limpiar si no hay datos o contexto
+            clearUI();
             return;
         }
 
         SensorData lastData = sensorDataList.get(sensorDataList.size() - 1);
         float currentCO2 = lastData.getCo2();
 
-        // Actualizar valor actual y recomendación
-        binding.tvCo2Current.setText(isValidFloat(currentCO2) ? String.format(Locale.getDefault(), "%.0f ppm", currentCO2) : "-- ppm");
+        // --- CAMBIO 3: Guardar el valor y estado en las variables ---
+
+        // Actualizar valor actual y guardarlo en la variable
+        if (isValidFloat(currentCO2)) {
+            currentCo2Value = String.format(Locale.getDefault(), "%.0f ppm", currentCO2);
+            binding.tvCo2Current.setText(currentCo2Value);
+        } else {
+            currentCo2Value = "-- ppm";
+            binding.tvCo2Current.setText(currentCo2Value);
+        }
+
         binding.tvCo2Recommendation.setText(isValidFloat(currentCO2) ? RecommendationEngine.getCO2Recommendation(currentCO2) : "Datos insuficientes.");
 
-        // Actualizar texto de estado (sin cambiar color de fondo)
+        // Actualizar texto de estado Y guardar el estado en la variable
         if (isValidFloat(currentCO2)) {
-            String level = RecommendationEngine.getCO2Level(currentCO2); // Obtener nivel ("high", "medium", "low")
+            String level = RecommendationEngine.getCO2Level(currentCO2);
             String statusText;
             switch (level) {
-                case "high": statusText = "Malo"; break;
-                case "medium": statusText = "Moderado"; break;
-                default: statusText = "Bueno"; break; // Asumir "low" o desconocido como Bueno
+                case "high":
+                    statusText = "Malo";
+                    currentCo2Status = "MALO"; // Guardar estado
+                    break;
+                case "medium":
+                    statusText = "Moderado";
+                    currentCo2Status = "MODERADO"; // Guardar estado
+                    break;
+                default:
+                    statusText = "Bueno";
+                    currentCo2Status = "BUENO"; // Guardar estado
+                    break;
             }
             binding.tvCo2Status.setText(statusText);
         } else {
             binding.tvCo2Status.setText("Sin datos");
+            currentCo2Status = "SIN DATOS"; // Guardar estado
         }
+        // --- FIN DEL CAMBIO ---
 
-
-        // --- CÓDIGO ELIMINADO PARA CAMBIAR COLOR DE FONDO ---
-        // La siguiente sección que usaba ContextCompat.getColor y setBackgroundColor se ha quitado.
-        // El color ahora se define directamente en fragment_co.xml (como @color/colorPrimary)
-        // y no se modifica aquí.
-        // --- FIN CÓDIGO ELIMINADO ---
-
-
-        // Calcular y mostrar estadísticas
-        updateStatistics(); // Llamar al método separado para estadísticas
+        updateStatistics();
     }
 
-    // Método separado para calcular y mostrar estadísticas
     private void updateStatistics() {
         if (sensorDataList == null || sensorDataList.isEmpty() || binding == null) {
             binding.tvCo2Avg.setText("-- ppm");
@@ -236,7 +237,6 @@ public class Co extends Fragment {
         int count = 0;
         for (SensorData data : sensorDataList) {
             float co2 = data.getCo2();
-            // Asegurarse de incluir solo valores válidos en las estadísticas
             if (isValidFloat(co2)) {
                 sum += co2;
                 max = Math.max(max, co2);
@@ -251,39 +251,35 @@ public class Co extends Fragment {
             binding.tvCo2Max.setText(String.format(Locale.getDefault(), "%.0f ppm", max));
             binding.tvCo2Min.setText(String.format(Locale.getDefault(), "%.0f ppm", min));
         } else {
-            // Mostrar "--" si no hubo datos válidos para calcular
             binding.tvCo2Avg.setText("-- ppm");
             binding.tvCo2Max.setText("-- ppm");
             binding.tvCo2Min.setText("-- ppm");
         }
     }
 
-    // Helper para verificar floats
     private boolean isValidFloat(float value) {
         return !Float.isNaN(value) && !Float.isInfinite(value);
     }
 
 
     private void setupCharts() {
-        // Line Chart
         LineChart lineChart = binding.chartCo2Line;
         lineChart.getDescription().setEnabled(false);
-        lineChart.setDrawGridBackground(false); // Fondo blanco
+        lineChart.setDrawGridBackground(false);
         lineChart.setTouchEnabled(true);
         lineChart.setDragEnabled(true);
         lineChart.setScaleEnabled(true);
         lineChart.setPinchZoom(true);
-        lineChart.setNoDataText("Cargando..."); // Texto inicial
+        lineChart.setNoDataText("Cargando...");
         XAxis xAxisLine = lineChart.getXAxis();
         xAxisLine.setPosition(XAxis.XAxisPosition.BOTTOM);
         xAxisLine.setDrawGridLines(false);
-        xAxisLine.setDrawLabels(false); // No mostrar etiquetas numéricas en eje X
+        xAxisLine.setDrawLabels(false);
 
-        // Bar Chart
         BarChart barChart = binding.chartCo2Bar;
         barChart.getDescription().setEnabled(false);
         barChart.setDrawGridBackground(false);
-        barChart.setFitBars(true); // Ajustar ancho barras
+        barChart.setFitBars(true);
         barChart.setNoDataText("Cargando...");
         barChart.setTouchEnabled(true);
         barChart.setDragEnabled(true);
@@ -291,23 +287,22 @@ public class Co extends Fragment {
         XAxis xAxisBar = barChart.getXAxis();
         xAxisBar.setPosition(XAxis.XAxisPosition.BOTTOM);
         xAxisBar.setDrawGridLines(false);
-        xAxisBar.setGranularity(1f); // Una etiqueta por barra
-        xAxisBar.setDrawLabels(true); // Mostrar etiquetas (horas)
+        xAxisBar.setGranularity(1f);
+        xAxisBar.setDrawLabels(true);
 
-        barChart.getAxisLeft().setAxisMinimum(0f); // Empezar Y en 0
-        barChart.getAxisRight().setEnabled(false); // Ocultar eje Y derecho
+        barChart.getAxisLeft().setAxisMinimum(0f);
+        barChart.getAxisRight().setEnabled(false);
     }
 
     private void updateCharts() {
         if (sensorDataList == null || sensorDataList.isEmpty() || binding == null) {
-            clearCharts(); // Llamar a método para limpiar gráficos
+            clearCharts();
             return;
         }
         updateLineChart();
-        updateBarChart(); // Usar la versión con agrupación por hora
+        updateBarChart();
     }
 
-    // Método para limpiar los gráficos explícitamente
     private void clearCharts() {
         if (binding != null) {
             binding.chartCo2Line.clear();
@@ -321,7 +316,6 @@ public class Co extends Fragment {
 
 
     private void updateLineChart() {
-        // Comprobaciones iniciales
         if (getContext() == null || binding == null || sensorDataList == null || sensorDataList.isEmpty()) {
             clearCharts();
             return;
@@ -330,12 +324,11 @@ public class Co extends Fragment {
         ArrayList<Entry> entries = new ArrayList<>();
         for (int i = 0; i < sensorDataList.size(); i++) {
             float co2 = sensorDataList.get(i).getCo2();
-            if (isValidFloat(co2)) { // Solo añadir entradas válidas
+            if (isValidFloat(co2)) {
                 entries.add(new Entry(i, co2));
             }
         }
 
-        // Si no hay entradas válidas, limpiar y salir
         if (entries.isEmpty()) {
             clearCharts();
             binding.chartCo2Line.setNoDataText("No hay datos de CO2 válidos.");
@@ -345,40 +338,33 @@ public class Co extends Fragment {
 
 
         LineDataSet dataSet = new LineDataSet(entries, "Nivel de CO₂ (ppm)");
-        dataSet.setColor(colorPrimary); // Usar color primario (celeste)
+        dataSet.setColor(colorPrimary);
         dataSet.setLineWidth(2f);
-        dataSet.setCircleColor(colorPrimary); // Círculos del mismo color
+        dataSet.setCircleColor(colorPrimary);
         dataSet.setCircleRadius(2f);
         dataSet.setDrawCircleHole(false);
-
-        // Mostrar valores en el gráfico
         dataSet.setDrawValues(true);
-        dataSet.setValueTextColor(Color.BLACK); // Color negro para visibilidad
+        dataSet.setValueTextColor(Color.BLACK);
         dataSet.setValueTextSize(9f);
-        // Formatear valor sin decimales
         dataSet.setValueFormatter(new ValueFormatter() {
             @Override
             public String getPointLabel(Entry entry) {
                 return String.format(Locale.US, "%.0f", entry.getY());
             }
         });
-
-        // Estilo con relleno y curvas
         dataSet.setMode(LineDataSet.Mode.CUBIC_BEZIER);
         dataSet.setDrawFilled(true);
-        // Usar color sólido semitransparente como relleno (degradado opcional)
         dataSet.setFillColor(colorPrimary);
-        dataSet.setFillAlpha(60); // Ajusta la transparencia
+        dataSet.setFillAlpha(60);
 
 
         LineData lineData = new LineData(dataSet);
         binding.chartCo2Line.setData(lineData);
-        binding.chartCo2Line.animateX(500); // Animación más corta
+        binding.chartCo2Line.animateX(500);
         binding.chartCo2Line.invalidate();
     }
 
 
-    // Versión de updateBarChart CON AGRUPACIÓN POR HORA
     private void updateBarChart() {
         if (getContext() == null || binding == null || sensorDataList == null || sensorDataList.isEmpty()) {
             clearCharts();
@@ -389,14 +375,13 @@ public class Co extends Fragment {
         int parseErrors = 0;
         Log.d(TAG, "Calculando promedios CO2 por hora para BarChart...");
 
-        // Agrupar valores de CO2 por hora
         for (SensorData data : sensorDataList) {
             try {
                 String timestampString = data.getTimestamp();
                 if (timestampString != null && !timestampString.isEmpty()) {
                     LocalDateTime timestamp = LocalDateTime.parse(timestampString, TIMESTAMP_FORMATTER);
                     int hour = timestamp.getHour();
-                    if (isValidFloat(data.getCo2())) { // Usar CO2 aquí
+                    if (isValidFloat(data.getCo2())) {
                         co2ByHour.computeIfAbsent(hour, k -> new ArrayList<>()).add(data.getCo2());
                     }
                 }
@@ -412,10 +397,9 @@ public class Co extends Fragment {
         List<Integer> sortedHours = co2ByHour.keySet().stream().sorted().collect(Collectors.toList());
         Log.d(TAG, "Horas CO2 encontradas: " + sortedHours);
 
-        // Calcular promedios y preparar entradas
         for (int i = 0; i < sortedHours.size(); i++) {
             int hour = sortedHours.get(i);
-            List<Float> co2Values = co2ByHour.get(hour); // Obtener valores de CO2
+            List<Float> co2Values = co2ByHour.get(hour);
             float avgCo2 = Float.NaN; int count = 0;
 
             if (co2Values != null && !co2Values.isEmpty()) {
@@ -437,7 +421,6 @@ public class Co extends Fragment {
             xAxis.setLabelCount(Math.min(xAxisLabels.size(), 12));
             xAxis.setGranularity(1f); xAxis.setGranularityEnabled(true);
             if (xAxisLabels.size() > 8) { xAxis.setLabelRotationAngle(-45); } else { xAxis.setLabelRotationAngle(0); }
-            // Ajustar límites del eje X
             xAxis.setAxisMinimum(-0.5f);
             xAxis.setAxisMaximum(barEntries.size() - 0.5f);
         } else {
@@ -455,19 +438,19 @@ public class Co extends Fragment {
         }
 
         BarDataSet barDataSet = new BarDataSet(barEntries, "CO₂ promedio (ppm)");
-        barDataSet.setColor(colorPrimary); // Usar color primario
-        barDataSet.setValueTextColor(Color.BLACK); // Valores en negro
+        barDataSet.setColor(colorPrimary);
+        barDataSet.setValueTextColor(Color.BLACK);
         barDataSet.setValueTextSize(10f);
         barDataSet.setDrawValues(true);
         barDataSet.setValueFormatter(new ValueFormatter() {
             @Override
             public String getBarLabel(BarEntry barEntry) {
-                return isValidFloat(barEntry.getY()) ? String.format(Locale.US, "%.0f", barEntry.getY()) : ""; // Sin decimales
+                return isValidFloat(barEntry.getY()) ? String.format(Locale.US, "%.0f", barEntry.getY()) : "";
             }
         });
 
         BarData barData = new BarData(barDataSet);
-        barData.setBarWidth(0.7f); // Ancho de barras
+        barData.setBarWidth(0.7f);
         binding.chartCo2Bar.setData(barData);
 
         Log.d(TAG, "Actualizando BarChart CO2 con " + barEntries.size() + " barras.");
@@ -485,6 +468,6 @@ public class Co extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
-        binding = null; // Liberar binding
+        binding = null;
     }
 }

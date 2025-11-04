@@ -4,6 +4,7 @@
     <color name="black">#FF000000</color> <color name="color_good">#4CAF50</color><color name="color_moderate">#FFC107</color><color name="status_bad">#C62828</color><color name="status_moderate">#F9A825</color><color name="status_good">#2E7D32</color>
     <color name="colorFondo">#F5F5F5</color>
 
+
     <color name="aire_bueno_fondo">#E8F5E9</color>
     <color name="aire_bueno_texto_icono">#1B5E20</color>
 
@@ -12,5 +13,7 @@
 
     <color name="aire_malo_fondo">#FFEBEE</color>
     <color name="aire_malo_texto_icono">#B71C1C</color>
-    <color name="color_error_fondo">#B71C1C</color> <color name="color_error_texto">#FFFFFF</color>
+
+    <color name="color_error_fondo">#B71C1C</color>
+    <color name="color_error_texto">#FFFFFF</color>
 </resources>
