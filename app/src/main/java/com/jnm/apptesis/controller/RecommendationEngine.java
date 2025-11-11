@@ -83,4 +83,15 @@ public class RecommendationEngine {
             return "La temperatura es agradable.";
         }
     }
+    public static String getHumidityRecommendation(float humidity) {
+        if (humidity < 30) {
+            return "Humedad baja. Puede causar resequedad en la piel y garganta.";
+        } else if (humidity > 70) {
+            return "Humedad alta. Ventilar para reducir el riesgo de moho.";
+        } else {
+            return "Humedad en rango confortable y saludable.";
+        }
+    }
+
+
 }

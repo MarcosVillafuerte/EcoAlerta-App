@@ -1,6 +1,6 @@
 package com.jnm.apptesis.model;
-
-public class SensorData {
+import java.io.Serializable;
+public class SensorData implements Serializable {
     private String timestamp;
     private float co2;
     private float pm25;

@@ -1,5 +1,3 @@
-// AppTesis/app/src/main/java/com/jnm/apptesis/MainActivity.java
-
 package com.jnm.apptesis;
 
 import android.os.Bundle;
@@ -14,16 +12,22 @@ import androidx.fragment.app.Fragment;
 
 import com.google.android.material.navigation.NavigationView;
 import com.jnm.apptesis.databinding.ActivityMainBinding;
+import com.jnm.apptesis.model.SensorData; // AÑADIR IMPORT
 import com.jnm.apptesis.view.fragments.Co;
 import com.jnm.apptesis.view.fragments.Inicio;
 import com.jnm.apptesis.view.fragments.Pm;
 import com.jnm.apptesis.view.fragments.TempH;
+
+import java.util.ArrayList; // AÑADIR IMPORT
 
 // Usamos NavigationView.OnNavigationItemSelectedListener para escuchar los clics en el menú
 public class MainActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener {
 
     // ViewBinding para acceder a las vistas de forma segura y eficiente
     private ActivityMainBinding binding;
+
+    // 1. AÑADIR VARIABLE PARA GUARDAR LOS DATOS
+    private ArrayList<SensorData> fullSensorDataList;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -33,7 +37,14 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         setContentView(binding.getRoot());
 
         // Configuramos la barra de herramientas (Toolbar)
-        setSupportActionBar(binding.includeToolbar.toolbar); // Asumiendo que tu toolbar tiene id 'toolbar' dentro de un layout incluido
+        setSupportActionBar(binding.includeToolbar.toolbar);
+
+        // 2. RECIBIR LA LISTA DE DATOS DE CARGA.JAVA
+        if (getIntent().hasExtra("fullSensorDataList")) {
+            fullSensorDataList = (ArrayList<SensorData>) getIntent().getSerializableExtra("fullSensorDataList");
+        } else {
+            fullSensorDataList = new ArrayList<>(); // Iniciar vacía si algo falló
+        }
 
         // Configuramos el menú deslizante (Navigation Drawer)
         setupNavigationDrawer();
@@ -94,8 +105,14 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         return true;
     }
 
-    // Método unificado para cambiar de fragmento
+    // 3. MÉTODO MODIFICADO PARA PASAR LOS DATOS
     private void navigateToFragment(Fragment fragment) {
+        // Crear un "paquete" (Bundle) para enviar los datos
+        Bundle bundle = new Bundle();
+        bundle.putSerializable("fullSensorDataList", fullSensorDataList);
+        fragment.setArguments(bundle); // Asignar el paquete al fragmento
+
+        // Continuar con la transacción
         getSupportFragmentManager().beginTransaction()
                 .replace(R.id.fragment_container, fragment) // El FrameLayout donde se muestran los fragmentos
                 .commit();
