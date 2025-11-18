@@ -1,6 +1,5 @@
 package com.jnm.apptesis.view.fragments;
 
-import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,7 +11,6 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.gms.maps.CameraUpdateFactory;
@@ -22,17 +20,14 @@ import com.google.android.gms.maps.model.LatLng;
 import com.google.android.gms.maps.model.LatLngBounds;
 import com.google.android.gms.maps.model.MarkerOptions;
 import com.jnm.apptesis.R;
-import com.jnm.apptesis.controller.ExcelReader;
-import com.jnm.apptesis.controller.GoogleDriveManager;
+import com.jnm.apptesis.controller.SheetDataLoader;
 import com.jnm.apptesis.databinding.FragmentInicioBinding;
+import com.jnm.apptesis.model.DataRepository;
 import com.jnm.apptesis.model.SensorData;
 
-import java.io.ByteArrayInputStream;
-import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.List;
 import java.util.Locale;
 
 public class Inicio extends Fragment implements OnMapReadyCallback {
@@ -42,24 +37,15 @@ public class Inicio extends Fragment implements OnMapReadyCallback {
     private Handler autoUpdateHandler = new Handler(Looper.getMainLooper());
     private Runnable autoUpdateRunnable;
 
-    // 1. AÑADIR LISTA DE DATOS Y MANAGERS
     private ArrayList<SensorData> sensorDataList;
-    private GoogleDriveManager driveManager;
-    private ExcelReader excelReader;
+    private SheetDataLoader dataLoader; // Usamos el cargador rápido
     private static final String TAG = "InicioFragment";
-
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         binding = FragmentInicioBinding.inflate(inflater, container, false);
-
-        // 2. INICIALIZAR MANAGERS (para el Swipe-Refresh)
-        if (getContext() != null) {
-            driveManager = new GoogleDriveManager(requireContext());
-            excelReader = new ExcelReader(requireContext());
-        }
-
+        dataLoader = new SheetDataLoader(); // Inicializar cargador rápido
         return binding.getRoot();
     }
 
@@ -70,39 +56,34 @@ public class Inicio extends Fragment implements OnMapReadyCallback {
         binding.mapView.onCreate(savedInstanceState);
         binding.mapView.getMapAsync(this);
 
-        // 3. OBTENER LA LISTA DE DATOS DE MAINACTIVITY
-        if (getArguments() != null && getArguments().containsKey("fullSensorDataList")) {
-            sensorDataList = (ArrayList<SensorData>) getArguments().getSerializable("fullSensorDataList");
-            Log.d(TAG, "Datos recibidos: " + sensorDataList.size());
+        // --- CAMBIO PRINCIPAL: Obtener datos del Repositorio (Memoria RAM) ---
+        sensorDataList = DataRepository.getInstance().getSensorData();
+
+        if (sensorDataList != null && !sensorDataList.isEmpty()) {
+            Log.d(TAG, "Datos obtenidos del Repositorio: " + sensorDataList.size());
+            displayData();
         } else {
-            sensorDataList = new ArrayList<>();
-            Log.e(TAG, "No se recibieron datos de MainActivity.");
+            Log.w(TAG, "El repositorio está vacío. Intentando recargar...");
+            loadData(); // Si está vacío, intentamos descargar
         }
 
         setupSwipeToRefresh();
-
-        // 4. MOSTRAR DATOS (en lugar de llamar a loadData())
-        displayData();
-        // El auto-refresh ahora llamará a loadData()
         startAutoUpdate();
     }
 
-    // 5. NUEVO MÉTODO PARA MOSTRAR LOS DATOS RECIBIDOS
     private void displayData() {
         if (sensorDataList == null || sensorDataList.isEmpty()) {
-            // Si la lista está vacía (ej. error de carga), mostramos "Sin datos"
             updateDashboard(Float.NaN, Float.NaN, Float.NaN, 0);
             if(binding != null) {
-                binding.tvSummaryStatus.setText("No se pudieron cargar los datos.");
+                binding.tvSummaryStatus.setText("No hay datos disponibles.");
                 binding.tvLastUpdated.setText("Actualizado: --:--:--");
             }
             return;
         }
 
-        // ¡REQUISITO CUMPLIDO! Tomar la ÚLTIMA lectura
+        // Tomar la ÚLTIMA lectura
         SensorData latestData = sensorDataList.get(sensorDataList.size() - 1);
 
-        // Actualizar el dashboard con datos reales
         updateDashboard(
                 latestData.getCo2(),
                 latestData.getPm25(),
@@ -110,16 +91,13 @@ public class Inicio extends Fragment implements OnMapReadyCallback {
                 (int) latestData.getHumidity()
         );
 
-        // Actualizar el resumen
         if(binding != null) {
             binding.tvSummaryStatus.setText(getOverallStatus(latestData));
         }
     }
 
-    // (Opcional) Helper para el texto de resumen
     private String getOverallStatus(SensorData data) {
         if (data == null) return "Sin datos.";
-
         if (data.getCo2() > 2000 || data.getPm25() > 35.4) {
             return "Revise los niveles, calidad de aire pobre.";
         }
@@ -129,55 +107,34 @@ public class Inicio extends Fragment implements OnMapReadyCallback {
         return "El estado general del ambiente es bueno.";
     }
 
-
-    /**
-     * 6. "loadData()" AHORA ES SÓLO PARA EL SWIPE-REFRESH
-     * (Y ahora sí carga datos de verdad)
-     */
+    // --- Carga Rápida (Swipe Refresh) ---
     private void loadData() {
-        if (driveManager == null || excelReader == null) {
-            if(binding != null) binding.swipeRefreshLayout.setRefreshing(false);
-            return;
-        }
+        if (binding != null) binding.swipeRefreshLayout.setRefreshing(true);
 
-        showToast("Actualizando datos...");
-        if(binding != null) binding.swipeRefreshLayout.setRefreshing(true);
-
-        driveManager.downloadLatestExcel(new GoogleDriveManager.DownloadCallback() {
+        // Usamos SheetDataLoader (JSON Rápido) en vez de ExcelReader
+        dataLoader.fetchLatestData(new SheetDataLoader.DataLoadCallback() {
             @Override
-            public void onSuccess(byte[] fileData) {
-                InputStream inputStream = new ByteArrayInputStream(fileData);
-                excelReader.readExcelData(inputStream, new ExcelReader.ExcelReadCallback() {
-                    @Override
-                    public void onSuccess(List<SensorData> data) {
-                        if (getContext() == null || binding == null) return; // Vista destruida
+            public void onSuccess(ArrayList<SensorData> data) {
+                if (getContext() == null || binding == null) return;
 
-                        sensorDataList = new ArrayList<>(data); // Guardar nueva lista
-                        displayData(); // Volver a mostrar los datos
+                // Actualizamos repositorio y lista local
+                DataRepository.getInstance().setSensorData(data);
+                sensorDataList = data;
 
-                        binding.swipeRefreshLayout.setRefreshing(false);
-                        showToast("Datos actualizados.");
-                    }
+                displayData();
 
-                    @Override
-                    public void onError(String error) {
-                        if (getContext() == null || binding == null) return;
-                        binding.swipeRefreshLayout.setRefreshing(false);
-                        showToast("Error al leer: " + error);
-                    }
-                });
+                binding.swipeRefreshLayout.setRefreshing(false);
+                showToast("Datos actualizados (Rápido)");
             }
 
             @Override
             public void onError(String error) {
                 if (getContext() == null || binding == null) return;
-                // Usar mainHandler (ya está en el hilo UI)
                 binding.swipeRefreshLayout.setRefreshing(false);
-                showToast("Error de descarga: " + error);
+                showToast("Error: " + error);
             }
         });
     }
-
 
     @Override
     public void onMapReady(@NonNull GoogleMap map) {
@@ -187,10 +144,9 @@ public class Inicio extends Fragment implements OnMapReadyCallback {
 
     private void setupMap() {
         if (googleMap == null) return;
-
-        LatLng sensor1 = new LatLng(-12.046374, -77.042793); // Lima, Perú (Ejemplo)
-        LatLng sensor2 = new LatLng(-12.085312, -77.050352); // Lince, Lima (Ejemplo)
-        LatLng sensor3 = new LatLng(-12.121404, -77.028244); // Miraflores, Lima (Ejemplo)
+        LatLng sensor1 = new LatLng(-12.046374, -77.042793);
+        LatLng sensor2 = new LatLng(-12.085312, -77.050352);
+        LatLng sensor3 = new LatLng(-12.121404, -77.028244);
 
         googleMap.clear();
         googleMap.addMarker(new MarkerOptions().position(sensor1).title("Sensor A"));
@@ -201,8 +157,11 @@ public class Inicio extends Fragment implements OnMapReadyCallback {
         builder.include(sensor1);
         builder.include(sensor2);
         builder.include(sensor3);
-        LatLngBounds bounds = builder.build();
-        googleMap.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, 100));
+        try {
+            googleMap.moveCamera(CameraUpdateFactory.newLatLngBounds(builder.build(), 100));
+        } catch (Exception e) {
+            googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(sensor1, 10));
+        }
     }
 
     private void setupSwipeToRefresh() {
@@ -211,52 +170,22 @@ public class Inicio extends Fragment implements OnMapReadyCallback {
         binding.swipeRefreshLayout.setOnRefreshListener(this::loadData);
     }
 
-    /**
-     * 7. MÉTODO "updateDashboard" MODIFICADO
-     * para manejar valores inválidos (NaN)
-     */
     public void updateDashboard(float co2, float pm25, float temp, int humidity) {
-        if(binding == null) return; // Vista ya destruida
+        if(binding == null) return;
 
-        // --- Actualizar Tarjeta de CO2 ---
-        if (Float.isNaN(co2)) {
-            binding.tvCo2Value.setText("-- ppm");
-        } else {
-            binding.tvCo2Value.setText(String.format(Locale.getDefault(), "%.0f ppm", co2));
-        }
+        binding.tvCo2Value.setText(Float.isNaN(co2) ? "-- ppm" : String.format(Locale.getDefault(), "%.0f ppm", co2));
+        binding.tvPm25Value.setText(Float.isNaN(pm25) ? "-- µg/m³" : String.format(Locale.getDefault(), "%.0f µg/m³", pm25));
+        binding.tvTempValue.setText(Float.isNaN(temp) ? "-- °C" : String.format(Locale.getDefault(), "%.1f °C", temp));
+        binding.tvHumidityValue.setText((humidity <= 0 && Float.isNaN(temp)) ? "-- %" : String.format(Locale.getDefault(), "%d %%", humidity));
 
-        // --- Actualizar Tarjeta de PM2.5 ---
-        if (Float.isNaN(pm25)) {
-            binding.tvPm25Value.setText("-- µg/m³");
-        } else {
-            binding.tvPm25Value.setText(String.format(Locale.getDefault(), "%.0f µg/m³", pm25));
-        }
-
-        // --- Actualizar Tarjeta de Temperatura ---
-        if (Float.isNaN(temp)) {
-            binding.tvTempValue.setText("-- °C");
-        } else {
-            binding.tvTempValue.setText(String.format(Locale.getDefault(), "%.1f °C", temp));
-        }
-
-        // --- Actualizar Tarjeta de Humedad ---
-        if (humidity <= 0 && Float.isNaN(temp)) { // Asumir que <= 0 es inválido si temp también lo es
-            binding.tvHumidityValue.setText("-- %");
-        } else {
-            binding.tvHumidityValue.setText(String.format(Locale.getDefault(), "%d %%", humidity));
-        }
-
-        // --- Actualizar la hora de la última actualización ---
         String currentTime = new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date());
         binding.tvLastUpdated.setText("Actualizado: " + currentTime);
     }
 
-
-    // --- Lógica de Actualización Automática ---
     private void startAutoUpdate() {
         autoUpdateRunnable = () -> {
             loadData();
-            autoUpdateHandler.postDelayed(autoUpdateRunnable, 5 * 60 * 1000); // 5 minutos
+            autoUpdateHandler.postDelayed(autoUpdateRunnable, 5 * 60 * 1000);
         };
         autoUpdateHandler.post(autoUpdateRunnable);
     }
@@ -267,7 +196,6 @@ public class Inicio extends Fragment implements OnMapReadyCallback {
         }
     }
 
-    // --- Manejo del Ciclo de Vida para el Mapa y el Temporizador ---
     @Override
     public void onResume() {
         super.onResume();

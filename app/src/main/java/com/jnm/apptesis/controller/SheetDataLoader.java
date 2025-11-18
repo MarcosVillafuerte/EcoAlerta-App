@@ -1,0 +1,79 @@
+package com.jnm.apptesis.controller;
+
+import android.util.Log;
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
+import com.jnm.apptesis.model.SensorData;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.lang.reflect.Type;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import android.os.Handler;
+import android.os.Looper;
+
+public class SheetDataLoader {
+    private static final String TAG = "SheetDataLoader";
+
+    // ¡¡PEGA AQUÍ LA URL QUE COPIASTE EN EL PASO 1!!
+    private static final String SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz-QY5b8kHwuqw4WVI15jBGojbb-tXScQhm8F67gFMNBlp2Qzc1AqSMu7xrBMOB4S1u/exec";
+
+    private final Executor executor = Executors.newSingleThreadExecutor();
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    public interface DataLoadCallback {
+        void onSuccess(ArrayList<SensorData> data);
+        void onError(String error);
+    }
+
+    public void fetchLatestData(DataLoadCallback callback) {
+        executor.execute(() -> {
+            try {
+                URL url = new URL(SCRIPT_URL);
+                HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(10000); // 10 segundos timeout
+                connection.setReadTimeout(10000);
+
+                // Redirección automática (Apps Script suele redirigir)
+                connection.setInstanceFollowRedirects(true);
+
+                int responseCode = connection.getResponseCode();
+                // A veces Apps Script devuelve 302, hay que seguir la redirección manualmente si la automática falla
+                if (responseCode == HttpURLConnection.HTTP_MOVED_TEMP || responseCode == HttpURLConnection.HTTP_MOVED_PERM) {
+                    String newUrl = connection.getHeaderField("Location");
+                    connection = (HttpURLConnection) new URL(newUrl).openConnection();
+                }
+
+                BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()));
+                StringBuilder result = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    result.append(line);
+                }
+                reader.close();
+
+                // Parsear JSON usando Gson
+                Gson gson = new Gson();
+                Type listType = new TypeToken<ArrayList<SensorData>>(){}.getType();
+                ArrayList<SensorData> dataList = gson.fromJson(result.toString(), listType);
+
+                handler.post(() -> {
+                    if (dataList != null && !dataList.isEmpty()) {
+                        callback.onSuccess(dataList);
+                    } else {
+                        callback.onError("La lista de datos está vacía");
+                    }
+                });
+
+            } catch (Exception e) {
+                Log.e(TAG, "Error descargando JSON", e);
+                handler.post(() -> callback.onError(e.getMessage()));
+            }
+        });
+    }
+}

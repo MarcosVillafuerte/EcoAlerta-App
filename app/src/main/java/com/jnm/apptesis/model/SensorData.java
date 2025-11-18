@@ -1,6 +1,8 @@
 package com.jnm.apptesis.model;
 import java.io.Serializable;
 public class SensorData implements Serializable {
+
+    private static final long serialVersionUID = 1L;
     private String timestamp;
     private float co2;
     private float pm25;

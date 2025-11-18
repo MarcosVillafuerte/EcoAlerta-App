@@ -29,15 +29,13 @@ import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
 import com.github.mikephil.charting.formatter.ValueFormatter;
 import com.github.mikephil.charting.utils.Utils;
 import com.jnm.apptesis.R;
-import com.jnm.apptesis.controller.ExcelReader;
-import com.jnm.apptesis.controller.GoogleDriveManager;
 import com.jnm.apptesis.controller.RecommendationEngine;
+import com.jnm.apptesis.controller.SheetDataLoader;
 import com.jnm.apptesis.databinding.FragmentCoBinding;
+import com.jnm.apptesis.model.DataRepository;
 import com.jnm.apptesis.model.SensorData;
 import com.jnm.apptesis.view.RecommendationDetailActivity;
 
-import java.io.ByteArrayInputStream;
-import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -53,23 +51,19 @@ public class Co extends Fragment {
 
     private FragmentCoBinding binding;
     private List<SensorData> sensorDataList;
-    private GoogleDriveManager driveManager;
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private ExcelReader excelReader;
+    private SheetDataLoader dataLoader; // Cargador rápido
     private String currentCo2Status = "SIN DATOS";
     private String currentCo2Value = "-- ppm";
     private int colorPrimary;
     private static final String TAG = "CoFragment";
 
-    // Formato de fecha corregido
     private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("d/M/yyyy H:mm:ss");
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (getContext() != null) {
-            driveManager = new GoogleDriveManager(requireContext());
-            excelReader = new ExcelReader(requireContext());
+            dataLoader = new SheetDataLoader();
             colorPrimary = ContextCompat.getColor(getContext(), R.color.colorPrimary);
             Utils.init(getContext());
         }
@@ -88,19 +82,16 @@ public class Co extends Fragment {
         setupSwipeToRefresh();
         setupClickListeners();
 
-        if (getArguments() != null && getArguments().containsKey("fullSensorDataList")) {
-            sensorDataList = (ArrayList<SensorData>) getArguments().getSerializable("fullSensorDataList");
-            Log.d(TAG, "Datos recibidos de MainActivity: " + (sensorDataList != null ? sensorDataList.size() : 0) + " registros");
-        } else {
-            Log.e(TAG, "No se recibieron datos de MainActivity.");
-            sensorDataList = new ArrayList<>();
-        }
+        // --- CAMBIO: Leer del Repositorio ---
+        sensorDataList = DataRepository.getInstance().getSensorData();
 
         setupCharts();
 
         if (sensorDataList == null || sensorDataList.isEmpty()) {
+            Log.w(TAG, "Repositorio vacío en Co");
             clearUI();
         } else {
+            Log.d(TAG, "Datos en Co: " + sensorDataList.size());
             updateUI();
             updateCharts();
         }
@@ -123,134 +114,75 @@ public class Co extends Fragment {
         });
     }
 
+    // --- Carga Rápida JSON ---
     private void loadData() {
-        if (driveManager == null || excelReader == null) {
-            if (binding != null) binding.swipeRefreshLayout.setRefreshing(false);
-            return;
-        }
-        showToast("Actualizando datos...");
-        if (binding != null) {
-            binding.swipeRefreshLayout.setRefreshing(true);
-        }
-        driveManager.downloadLatestExcel(new GoogleDriveManager.DownloadCallback() {
+        if (binding != null) binding.swipeRefreshLayout.setRefreshing(true);
+
+        dataLoader.fetchLatestData(new SheetDataLoader.DataLoadCallback() {
             @Override
-            public void onSuccess(byte[] fileData) {
-                InputStream inputStream = new ByteArrayInputStream(fileData);
-                excelReader.readExcelData(inputStream, new ExcelReader.ExcelReadCallback() {
-                    @Override
-                    public void onSuccess(List<SensorData> data) {
-                        if (binding == null || getContext() == null) return;
-                        if (data == null || data.isEmpty()) {
-                            showToast("No se encontraron datos.");
-                            clearUI();
-                        } else {
-                            Log.d(TAG, "Datos CO2 cargados y parseados: " + data.size());
-                            sensorDataList = data;
-                            updateUI();
-                            updateCharts();
-                            showToast("Datos actualizados.");
-                        }
-                        binding.swipeRefreshLayout.setRefreshing(false);
-                    }
-                    @Override
-                    public void onError(String error) {
-                        if (binding == null || getContext() == null) return;
-                        Log.e(TAG, "Error de ExcelReader: " + error);
-                        showToast("Error al leer el archivo: " + error);
-                        clearUI();
-                        binding.swipeRefreshLayout.setRefreshing(false);
-                    }
-                });
+            public void onSuccess(ArrayList<SensorData> data) {
+                if (binding == null || getContext() == null) return;
+
+                DataRepository.getInstance().setSensorData(data);
+                sensorDataList = data;
+                updateUI();
+                updateCharts();
+
+                binding.swipeRefreshLayout.setRefreshing(false);
+                showToast("Datos actualizados");
             }
+
             @Override
             public void onError(String error) {
-                mainHandler.post(() -> {
-                    if (binding == null || getContext() == null) return;
-                    Log.e(TAG, "Error descarga CO2: " + error);
-                    showToast("Error al descargar datos: " + error);
-                    clearUI();
-                    binding.swipeRefreshLayout.setRefreshing(false);
-                });
+                if (binding == null || getContext() == null) return;
+                showToast("Error: " + error);
+                binding.swipeRefreshLayout.setRefreshing(false);
             }
         });
     }
 
-    // --- ¡¡MÉTODO DE FILTRADO CORREGIDO!! ---
-    /**
-     * Filtra la lista completa y devuelve solo los datos DEL DÍA MÁS RECIENTE en el Excel.
-     */
     private List<SensorData> filterDataForMostRecentDay(List<SensorData> allData) {
         ArrayList<SensorData> dailyData = new ArrayList<>();
-        if (allData == null || allData.isEmpty()) {
-            return dailyData;
-        }
+        if (allData == null || allData.isEmpty()) return dailyData;
 
-        // 1. Encontrar la fecha del *último* registro en el Excel
         LocalDate mostRecentDate = null;
         try {
             String lastTimestampStr = allData.get(allData.size() - 1).getTimestamp();
             mostRecentDate = LocalDateTime.parse(lastTimestampStr, TIMESTAMP_FORMATTER).toLocalDate();
-            Log.d(TAG, "La fecha más reciente en el Excel es: " + mostRecentDate.toString());
         } catch (Exception e) {
-            Log.e(TAG, "No se pudo determinar la fecha más reciente.", e);
-            // Fallback: solo devolver el último ítem
             dailyData.add(allData.get(allData.size() - 1));
             return dailyData;
         }
 
-        // 2. Filtrar todos los datos que coincidan con esa fecha más reciente
-        int parseErrors = 0;
         for (SensorData data : allData) {
             try {
                 LocalDateTime timestamp = LocalDateTime.parse(data.getTimestamp(), TIMESTAMP_FORMATTER);
-
-                // 3. Comparar si la fecha del registro es IGUAL a la fecha más reciente
                 if (timestamp.toLocalDate().isEqual(mostRecentDate)) {
-                    dailyData.add(data); // Esto añadirá todas las filas del 10/11/2025
+                    dailyData.add(data);
                 }
-            } catch (Exception e) {
-                parseErrors++;
-                if (parseErrors < 5) Log.w(TAG, "Error parseando timestamp en filtro: " + data.getTimestamp());
-            }
+            } catch (Exception e) { }
         }
 
-        // 3. (Respaldo) Si por alguna razón sigue vacío, solo devolver la última fila.
         if (dailyData.isEmpty() && !allData.isEmpty()) {
-            Log.w(TAG, "Filtro falló, usando el último registro como respaldo.");
             dailyData.add(allData.get(allData.size() - 1));
         }
-
-        Log.d(TAG, "Filtradas " + dailyData.size() + " filas para el día " + mostRecentDate);
         return dailyData;
     }
-    // --- FIN DEL MÉTODO DE FILTRADO CORREGIDO ---
-
 
     private void clearUI() {
         if (binding == null) return;
         binding.tvCo2Current.setText("-- ppm");
         binding.tvCo2Status.setText("Sin datos");
-        binding.tvCo2Avg.setText("-- ppm");
-        binding.tvCo2Max.setText("-- ppm");
-        binding.tvCo2Min.setText("-- ppm");
+        binding.tvCo2Avg.setText("-- ppm"); binding.tvCo2Max.setText("-- ppm"); binding.tvCo2Min.setText("-- ppm");
         binding.tvCo2Recommendation.setText("No hay datos disponibles.");
         currentCo2Status = "SIN DATOS";
         currentCo2Value = "-- ppm";
         binding.chartCo2Line.clear();
-        binding.chartCo2Line.setNoDataText("Esperando datos...");
-        binding.chartCo2Line.invalidate();
         binding.chartCo2Bar.clear();
-        binding.chartCo2Bar.setNoDataText("Esperando datos...");
-        binding.chartCo2Bar.invalidate();
-        if (getContext() != null) {
-            binding.headerCo2Background.setBackgroundColor(ContextCompat.getColor(getContext(), R.color.colorPrimary));
-        }
     }
 
     private void updateUI() {
-        // ¡ACTUALIZADO! Llama al nuevo filtro
         List<SensorData> dailyData = filterDataForMostRecentDay(sensorDataList);
-        Log.d(TAG, "Actualizando UI con " + dailyData.size() + " registros del día más reciente.");
         updateUI(dailyData);
     }
 
@@ -260,7 +192,6 @@ public class Co extends Fragment {
             return;
         }
 
-        // 1. DATO ACTUAL (El último de la lista del día)
         SensorData lastData = dataList.get(dataList.size() - 1);
         float currentCO2 = lastData.getCo2();
 
@@ -276,31 +207,20 @@ public class Co extends Fragment {
 
         if (isValidFloat(currentCO2)) {
             String level = RecommendationEngine.getCO2Level(currentCO2);
-            String statusText;
             switch (level) {
-                case "high": statusText = "Malo"; currentCo2Status = "MALO"; break;
-                case "medium": statusText = "Moderado"; currentCo2Status = "MODERADO"; break;
-                default: statusText = "Bueno"; currentCo2Status = "BUENO"; break;
+                case "high": binding.tvCo2Status.setText("Malo"); currentCo2Status = "MALO"; break;
+                case "medium": binding.tvCo2Status.setText("Moderado"); currentCo2Status = "MODERADO"; break;
+                default: binding.tvCo2Status.setText("Bueno"); currentCo2Status = "BUENO"; break;
             }
-            binding.tvCo2Status.setText(statusText);
         } else {
             binding.tvCo2Status.setText("Sin datos");
             currentCo2Status = "SIN DATOS";
         }
-
-        // 2. ESTADÍSTICAS (Promedio, Max, Min del día más reciente)
         updateStatistics(dataList);
     }
 
     private void updateStatistics(List<SensorData> dataList) {
-        if (dataList == null || dataList.isEmpty() || binding == null) {
-            if(binding != null) {
-                binding.tvCo2Avg.setText("-- ppm");
-                binding.tvCo2Max.setText("-- ppm");
-                binding.tvCo2Min.setText("-- ppm");
-            }
-            return;
-        }
+        if (dataList == null || dataList.isEmpty() || binding == null) return;
 
         float sum = 0, max = Float.NEGATIVE_INFINITY, min = Float.POSITIVE_INFINITY;
         int count = 0;
@@ -319,10 +239,6 @@ public class Co extends Fragment {
             binding.tvCo2Avg.setText(String.format(Locale.getDefault(), "%.0f ppm", avg));
             binding.tvCo2Max.setText(String.format(Locale.getDefault(), "%.0f ppm", max));
             binding.tvCo2Min.setText(String.format(Locale.getDefault(), "%.0f ppm", min));
-        } else {
-            binding.tvCo2Avg.setText("-- ppm");
-            binding.tvCo2Max.setText("-- ppm");
-            binding.tvCo2Min.setText("-- ppm");
         }
     }
 
@@ -334,10 +250,6 @@ public class Co extends Fragment {
         LineChart lineChart = binding.chartCo2Line;
         lineChart.getDescription().setEnabled(false);
         lineChart.setDrawGridBackground(false);
-        lineChart.setTouchEnabled(true);
-        lineChart.setDragEnabled(true);
-        lineChart.setScaleEnabled(true);
-        lineChart.setPinchZoom(true);
         lineChart.setNoDataText("Cargando...");
         XAxis xAxisLine = lineChart.getXAxis();
         xAxisLine.setPosition(XAxis.XAxisPosition.BOTTOM);
@@ -349,182 +261,90 @@ public class Co extends Fragment {
         barChart.setDrawGridBackground(false);
         barChart.setFitBars(true);
         barChart.setNoDataText("Cargando...");
-        barChart.setTouchEnabled(true);
-        barChart.setDragEnabled(true);
-        barChart.setScaleEnabled(true);
         XAxis xAxisBar = barChart.getXAxis();
         xAxisBar.setPosition(XAxis.XAxisPosition.BOTTOM);
         xAxisBar.setDrawGridLines(false);
         xAxisBar.setGranularity(1f);
-        xAxisBar.setDrawLabels(true);
 
         barChart.getAxisLeft().setAxisMinimum(0f);
         barChart.getAxisRight().setEnabled(false);
     }
 
     private void updateCharts() {
-        updateCharts(sensorDataList);
-    }
-
-    private void updateCharts(List<SensorData> dataList) {
-        if (dataList == null || dataList.isEmpty() || binding == null) {
-            clearCharts();
-            return;
-        }
-        updateLineChart(dataList); // Gráfico de línea usa la lista completa
-
-        // ¡ACTUALIZADO! El gráfico de barras SÍ usa el filtro del día más reciente
-        List<SensorData> dailyData = filterDataForMostRecentDay(dataList);
-        updateBarChart(dailyData);
-    }
-
-    private void clearCharts() {
-        if (binding != null) {
-            binding.chartCo2Line.clear();
-            binding.chartCo2Line.setNoDataText("No hay datos históricos.");
-            binding.chartCo2Line.invalidate();
-            binding.chartCo2Bar.clear();
-            binding.chartCo2Bar.setNoDataText("No hay datos por periodo.");
-            binding.chartCo2Bar.invalidate();
-        }
+        if (sensorDataList == null || sensorDataList.isEmpty()) return;
+        updateLineChart(sensorDataList);
+        updateBarChart(filterDataForMostRecentDay(sensorDataList));
     }
 
     private void updateLineChart(List<SensorData> dataList) {
-        if (getContext() == null || binding == null || dataList == null || dataList.isEmpty()) {
-            clearCharts();
-            return;
-        }
+        if (getContext() == null || binding == null || dataList.isEmpty()) return;
         ArrayList<Entry> entries = new ArrayList<>();
         for (int i = 0; i < dataList.size(); i++) {
             float co2 = dataList.get(i).getCo2();
-            if (isValidFloat(co2)) {
-                entries.add(new Entry(i, co2));
-            }
+            if (isValidFloat(co2)) entries.add(new Entry(i, co2));
         }
-        if (entries.isEmpty()) {
-            if(binding != null) {
-                clearCharts();
-                binding.chartCo2Line.setNoDataText("No hay datos de CO2 válidos.");
-                binding.chartCo2Line.invalidate();
-            }
-            return;
-        }
-        LineDataSet dataSet = new LineDataSet(entries, "Nivel de CO₂ (ppm) - Histórico");
+        if (entries.isEmpty()) return;
+
+        LineDataSet dataSet = new LineDataSet(entries, "CO₂ Histórico");
         dataSet.setColor(colorPrimary);
-        dataSet.setLineWidth(2f);
-        dataSet.setCircleColor(colorPrimary);
-        dataSet.setCircleRadius(2f);
-        dataSet.setDrawCircleHole(false);
-        dataSet.setDrawValues(true);
-        dataSet.setValueTextColor(Color.BLACK);
-        dataSet.setValueTextSize(9f);
-        dataSet.setValueFormatter(new ValueFormatter() {
-            @Override
-            public String getPointLabel(Entry entry) {
-                return String.format(Locale.US, "%.0f", entry.getY());
-            }
-        });
+        dataSet.setDrawCircles(false);
+        dataSet.setDrawValues(false);
         dataSet.setMode(LineDataSet.Mode.CUBIC_BEZIER);
         dataSet.setDrawFilled(true);
         dataSet.setFillColor(colorPrimary);
         dataSet.setFillAlpha(60);
+
         LineData lineData = new LineData(dataSet);
         binding.chartCo2Line.setData(lineData);
-        binding.chartCo2Line.animateX(500);
         binding.chartCo2Line.invalidate();
     }
 
     private void updateBarChart(List<SensorData> dataList) {
-        if (getContext() == null || binding == null || dataList == null || dataList.isEmpty()) {
-            if(binding != null) {
-                binding.chartCo2Bar.clear();
-                binding.chartCo2Bar.setNoDataText("No hay datos por periodo.");
-                binding.chartCo2Bar.invalidate();
-            }
-            return;
-        }
+        if (getContext() == null || binding == null || dataList.isEmpty()) return;
         Map<Integer, List<Float>> co2ByHour = new HashMap<>();
-        int parseErrors = 0;
-        Log.d(TAG, "Calculando promedios CO2 por hora para BarChart...");
 
-        for (SensorData data : dataList) { // Usa la lista del DÍA MÁS RECIENTE
+        for (SensorData data : dataList) {
             try {
-                String timestampString = data.getTimestamp();
-                if (timestampString != null && !timestampString.isEmpty()) {
-                    LocalDateTime timestamp = LocalDateTime.parse(timestampString, TIMESTAMP_FORMATTER);
-                    int hour = timestamp.getHour();
-                    if (isValidFloat(data.getCo2())) {
-                        co2ByHour.computeIfAbsent(hour, k -> new ArrayList<>()).add(data.getCo2());
-                    }
+                LocalDateTime timestamp = LocalDateTime.parse(data.getTimestamp(), TIMESTAMP_FORMATTER);
+                int hour = timestamp.getHour();
+                if (isValidFloat(data.getCo2())) {
+                    co2ByHour.computeIfAbsent(hour, k -> new ArrayList<>()).add(data.getCo2());
                 }
-            } catch (DateTimeParseException e) {
-                parseErrors++; if (parseErrors < 5) Log.e(TAG, "Error parseo timestamp CO2 '" + data.getTimestamp()+"'");
-            } catch (Exception e) { Log.e(TAG, "Error procesando timestamp CO2: "+e.getMessage()); }
+            } catch (Exception e) { }
         }
-        if (parseErrors > 0) showToast("Advertencia: Algunas fechas/horas inválidas.");
 
         ArrayList<BarEntry> barEntries = new ArrayList<>();
         ArrayList<String> xAxisLabels = new ArrayList<>();
         List<Integer> sortedHours = co2ByHour.keySet().stream().sorted().collect(Collectors.toList());
-        Log.d(TAG, "Horas CO2 encontradas: " + sortedHours);
 
         for (int i = 0; i < sortedHours.size(); i++) {
             int hour = sortedHours.get(i);
-            List<Float> co2Values = co2ByHour.get(hour);
-            float avgCo2 = Float.NaN; int count = 0;
-            if (co2Values != null && !co2Values.isEmpty()) {
-                float sum = 0;
-                for(float co2 : co2Values) { if (isValidFloat(co2)) { sum += co2; count++; } }
-                if (count > 0) avgCo2 = sum / count;
-            }
-            if (isValidFloat(avgCo2)) {
-                barEntries.add(new BarEntry(i, avgCo2));
+            List<Float> values = co2ByHour.get(hour);
+            float sum = 0; int count = 0;
+            for(float v : values) { sum += v; count++; }
+
+            if (count > 0) {
+                barEntries.add(new BarEntry(i, sum / count));
                 xAxisLabels.add(String.format("%02d:00", hour));
-            } else { Log.w(TAG, "Sin datos válidos CO2 hora " + hour); }
+            }
         }
+
         XAxis xAxis = binding.chartCo2Bar.getXAxis();
         if (!xAxisLabels.isEmpty()) {
             xAxis.setValueFormatter(new IndexAxisValueFormatter(xAxisLabels));
-            xAxis.setLabelCount(Math.min(xAxisLabels.size(), 12));
-            xAxis.setGranularity(1f); xAxis.setGranularityEnabled(true);
-            if (xAxisLabels.size() > 8) { xAxis.setLabelRotationAngle(-45); } else { xAxis.setLabelRotationAngle(0); }
-            xAxis.setAxisMinimum(-0.5f);
-            xAxis.setAxisMaximum(barEntries.size() - 0.5f);
-        } else {
-            xAxis.setValueFormatter(null); xAxis.setLabelCount(0);
-            xAxis.setAxisMinimum(0f); xAxis.setAxisMaximum(0f);
+            xAxis.setLabelCount(Math.min(xAxisLabels.size(), 8));
         }
-        if (barEntries.isEmpty()) {
-            if(binding != null) {
-                binding.chartCo2Bar.clear();
-                binding.chartCo2Bar.setNoDataText("No hay datos de promedios por periodo.");
-                binding.chartCo2Bar.invalidate();
-            }
-            return;
-        }
-        BarDataSet barDataSet = new BarDataSet(barEntries, "CO₂ promedio (ppm) - Último Día");
+
+        BarDataSet barDataSet = new BarDataSet(barEntries, "CO₂ Promedio por Hora");
         barDataSet.setColor(colorPrimary);
-        barDataSet.setValueTextColor(Color.BLACK);
-        barDataSet.setValueTextSize(10f);
-        barDataSet.setDrawValues(true);
-        barDataSet.setValueFormatter(new ValueFormatter() {
-            @Override
-            public String getBarLabel(BarEntry barEntry) {
-                return isValidFloat(barEntry.getY()) ? String.format(Locale.US, "%.0f", barEntry.getY()) : "";
-            }
-        });
+        barDataSet.setDrawValues(false);
         BarData barData = new BarData(barDataSet);
-        barData.setBarWidth(0.7f);
         binding.chartCo2Bar.setData(barData);
-        Log.d(TAG, "Actualizando BarChart CO2 con " + barEntries.size() + " barras.");
-        binding.chartCo2Bar.animateY(1000);
         binding.chartCo2Bar.invalidate();
     }
 
     private void showToast(String message) {
-        if (getContext() != null) {
-            Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
-        }
+        if (getContext() != null) Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
     }
 
     @Override
