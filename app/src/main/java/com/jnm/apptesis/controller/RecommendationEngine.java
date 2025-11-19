@@ -53,10 +53,10 @@ public class RecommendationEngine {
     }
 
     public static int getCO2Color(float co2Value) {
-        if (co2Value < 1000) return 0xFF4CAF50; // Verde
-        if (co2Value < 2000) return 0xFFFFC107; // Amarillo
-        if (co2Value < 5000) return 0xFFFF9800; // Naranja
-        return 0xFFF44336; // Rojo
+        if (co2Value < 1000) return 0xFF4CAF50;
+        if (co2Value < 2000) return 0xFFFFC107;
+        if (co2Value < 5000) return 0xFFFF9800;
+        return 0xFFF44336;
     }
 
     public static int getPMColor(float pm25Value) {

@@ -256,15 +256,13 @@ public class TempH extends Fragment {
         xAxis.setPosition(XAxis.XAxisPosition.BOTTOM);
         xAxis.setDrawLabels(false);
     }
-
-    // --- EJE X CORREGIDO (PROBLEMA 3) ---
     private void setupBarChart() {
         BarChart chart = binding.chartTempHBar;
         chart.getDescription().setEnabled(false);
         chart.setNoDataText("Calculando promedios...");
 
         XAxis xAxis = chart.getXAxis();
-        xAxis.setPosition(XAxis.XAxisPosition.BOTTOM); // <-- Eje X abajo
+        xAxis.setPosition(XAxis.XAxisPosition.BOTTOM);
         xAxis.setDrawGridLines(false);
         xAxis.setGranularity(1f);
 
@@ -272,7 +270,6 @@ public class TempH extends Fragment {
         chart.getAxisRight().setEnabled(false);
     }
 
-    // --- GRÁFICO DE LÍNEA CORREGIDO (PROBLEMA 5) ---
     private void updateLineChartHistorical() {
         if (binding == null || sensorDataList.isEmpty() || getContext() == null) {
             if (binding != null) binding.chartTempHLine.clear();

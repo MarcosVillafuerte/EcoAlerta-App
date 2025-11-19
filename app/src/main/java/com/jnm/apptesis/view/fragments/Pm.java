@@ -211,8 +211,6 @@ public class Pm extends Fragment {
         updateLineChart(sensorDataList);
         updatePieChart(filterDataForMostRecentDay(sensorDataList));
     }
-
-    // --- GRÁFICO DE LÍNEA CORREGIDO (PROBLEMA 4) ---
     private void updateLineChart(List<SensorData> dataList) {
         if (getContext() == null || binding == null || dataList.isEmpty()) return;
 
@@ -256,7 +254,6 @@ public class Pm extends Fragment {
         binding.chartPmLine.setData(lineData);
         binding.chartPmLine.invalidate();
     }
-    // --- FIN GRÁFICO DE LÍNEA CORREGIDO ---
 
     private void updatePieChart(List<SensorData> dataList) {
         if (getContext() == null || binding == null || dataList.isEmpty()) return;

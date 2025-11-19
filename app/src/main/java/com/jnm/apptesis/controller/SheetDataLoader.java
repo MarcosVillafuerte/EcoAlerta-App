@@ -19,7 +19,6 @@ import android.os.Looper;
 public class SheetDataLoader {
     private static final String TAG = "SheetDataLoader";
 
-    // ¡¡PEGA AQUÍ LA URL QUE COPIASTE EN EL PASO 1!!
     private static final String SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz-QY5b8kHwuqw4WVI15jBGojbb-tXScQhm8F67gFMNBlp2Qzc1AqSMu7xrBMOB4S1u/exec";
 
     private final Executor executor = Executors.newSingleThreadExecutor();
@@ -36,14 +35,12 @@ public class SheetDataLoader {
                 URL url = new URL(SCRIPT_URL);
                 HttpURLConnection connection = (HttpURLConnection) url.openConnection();
                 connection.setRequestMethod("GET");
-                connection.setConnectTimeout(10000); // 10 segundos timeout
+                connection.setConnectTimeout(10000);
                 connection.setReadTimeout(10000);
 
-                // Redirección automática (Apps Script suele redirigir)
                 connection.setInstanceFollowRedirects(true);
 
                 int responseCode = connection.getResponseCode();
-                // A veces Apps Script devuelve 302, hay que seguir la redirección manualmente si la automática falla
                 if (responseCode == HttpURLConnection.HTTP_MOVED_TEMP || responseCode == HttpURLConnection.HTTP_MOVED_PERM) {
                     String newUrl = connection.getHeaderField("Location");
                     connection = (HttpURLConnection) new URL(newUrl).openConnection();
@@ -57,7 +54,6 @@ public class SheetDataLoader {
                 }
                 reader.close();
 
-                // Parsear JSON usando Gson
                 Gson gson = new Gson();
                 Type listType = new TypeToken<ArrayList<SensorData>>(){}.getType();
                 ArrayList<SensorData> dataList = gson.fromJson(result.toString(), listType);

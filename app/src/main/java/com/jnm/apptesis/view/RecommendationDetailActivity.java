@@ -1,5 +1,3 @@
-// AppTesis/app/src/main/java/com/jnm/apptesis/view/RecommendationDetailActivity.java
-
 package com.jnm.apptesis.view;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -27,20 +25,17 @@ public class RecommendationDetailActivity extends AppCompatActivity {
         binding = ActivityRecommendationDetailBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        // Configurar el Toolbar
         setSupportActionBar(binding.toolbarRecommendation);
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-        getSupportActionBar().setTitle("Recomendaciones"); // Título genérico
+        getSupportActionBar().setTitle("Recomendaciones");
 
-        // --- Lógica para leer el Intent ---
         String recommendationType = getIntent().getStringExtra("RECOMMENDATION_TYPE");
-        String currentValue = getIntent().getStringExtra("CURRENT_VALUE"); // Ej: "515 ppm"
-        String currentStatus = getIntent().getStringExtra("CURRENT_STATUS"); // Ej: "BUENO"
+        String currentValue = getIntent().getStringExtra("CURRENT_VALUE");
+        String currentStatus = getIntent().getStringExtra("CURRENT_STATUS");
 
         if (recommendationType == null) {
-            // Manejar error si no se pasa el tipo
             Log.e("RecDetailActivity", "RECOMMENDATION_TYPE no fue pasado en el Intent.");
-            finish(); // Cierra la actividad si no hay tipo
+            finish();
             return;
         }
 
@@ -48,17 +43,12 @@ public class RecommendationDetailActivity extends AppCompatActivity {
         setupUIForPollutant(recommendationType, currentStatus, currentValue);
     }
 
-    /**
-     * Configura toda la UI de la actividad basado en el tipo de contaminante,
-     * su estado y su valor.
-     */
     private void setupUIForPollutant(String type, String status, String value) {
 
-        // --- 1. Definir valores por defecto ---
-        String pollutantTitle = "Contaminante";
-        int pollutantIconRes = R.drawable.ic_home; // Icono por defecto
 
-        // (Valores de ejemplo si no se pasan)
+        String pollutantTitle = "Contaminante";
+        int pollutantIconRes = R.drawable.ic_home;
+
         if (status == null) status = "BUENO";
         if (value == null) value = "--";
 
@@ -70,7 +60,7 @@ public class RecommendationDetailActivity extends AppCompatActivity {
                 break;
             case TYPE_PM25:
                 pollutantTitle = "Material Particulado (PM2.5)";
-                pollutantIconRes = R.drawable.ic_pm; // Asegúrate de tener ic_pm en drawable
+                pollutantIconRes = R.drawable.ic_pm;
                 break;
             case TYPE_TEMP:
                 pollutantTitle = "Temperatura";
@@ -82,7 +72,7 @@ public class RecommendationDetailActivity extends AppCompatActivity {
                 break;
         }
 
-        // --- 3. Configurar Colores y Textos de ESTADO ---
+
         int fondoColorRes;
         int textoIconoColorRes;
         String tituloNivel;

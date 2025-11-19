@@ -20,7 +20,6 @@ public class SensorData implements Serializable {
         this.humidity = humidity;
     }
 
-    // Getters
     public String getTimestamp() { return timestamp; }
     public float getCo2() { return co2; }
     public float getPm25() { return pm25; }

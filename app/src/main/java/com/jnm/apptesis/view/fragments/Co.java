@@ -51,7 +51,7 @@ public class Co extends Fragment {
 
     private FragmentCoBinding binding;
     private List<SensorData> sensorDataList;
-    private SheetDataLoader dataLoader; // Cargador rápido
+    private SheetDataLoader dataLoader;
     private String currentCo2Status = "SIN DATOS";
     private String currentCo2Value = "-- ppm";
     private int colorPrimary;

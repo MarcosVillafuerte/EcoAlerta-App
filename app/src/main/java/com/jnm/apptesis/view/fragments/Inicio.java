@@ -38,14 +38,14 @@ public class Inicio extends Fragment implements OnMapReadyCallback {
     private Runnable autoUpdateRunnable;
 
     private ArrayList<SensorData> sensorDataList;
-    private SheetDataLoader dataLoader; // Usamos el cargador rápido
+    private SheetDataLoader dataLoader;
     private static final String TAG = "InicioFragment";
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         binding = FragmentInicioBinding.inflate(inflater, container, false);
-        dataLoader = new SheetDataLoader(); // Inicializar cargador rápido
+        dataLoader = new SheetDataLoader();
         return binding.getRoot();
     }
 

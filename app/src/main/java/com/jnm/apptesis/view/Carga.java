@@ -48,9 +48,6 @@ public class Carga extends AppCompatActivity {
 
         dataLoader = new SheetDataLoader();
 
-        // --- LÓGICA CORREGIDA ---
-        // 1. Siempre intentamos descargar datos nuevos primero.
-        //    Esto asegura que la pantalla de Carga se vea.
         Log.d(TAG, "Iniciando descarga de datos...");
         loadDataFromInternet();
         // -------------------------
@@ -67,7 +64,6 @@ public class Carga extends AppCompatActivity {
 
             ArrayList<SensorData> dataList = (ArrayList<SensorData>) ois.readObject();
 
-            // ¡SOLUCIÓN AL CIERRE!: Usamos el repositorio, no el Intent
             DataRepository.getInstance().setSensorData(dataList);
             startMainActivity();
 
@@ -80,7 +76,6 @@ public class Carga extends AppCompatActivity {
 
     private void loadDataFromInternet() {
         if (!isConnected()) {
-            // Si no hay internet, mostramos el diálogo (que revisará si hay caché)
             showNoInternetDialog();
             return;
         }
@@ -144,7 +139,6 @@ public class Carga extends AppCompatActivity {
         builder.show();
     }
 
-    // Diálogo para errores fatales (ej. caché corrupto)
     private void showErrorDialog(String message) {
         new AlertDialog.Builder(this)
                 .setTitle("Error")
