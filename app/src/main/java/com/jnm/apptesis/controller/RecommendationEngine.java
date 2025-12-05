@@ -68,7 +68,7 @@ public class RecommendationEngine {
     public static String getCO2Level(float co2Value) {
         if (co2Value > 2000) {
             return "high";
-        } else if (co2Value > 1000) {
+        } else if (co2Value >= 1000) {
             return "medium";
         } else {
             return "low";
