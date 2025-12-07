@@ -57,6 +57,7 @@
                         tools:text="Dióxido de Carbono (CO₂)"
                         android:textSize="18sp"
                         android:textStyle="bold"
+                        android:gravity="center"
                         tools:textColor="@color/aire_bueno_texto_icono"
                         android:layout_marginBottom="4dp"/>
 
@@ -66,6 +67,7 @@
                         android:layout_height="wrap_content"
                         android:textAppearance="@style/TextAppearance.MaterialComponents.Headline5"
                         android:textStyle="bold"
+                        android:gravity="center"
                         tools:textColor="@color/aire_bueno_texto_icono"
                         tools:text="Nivel: Bueno"/>
 

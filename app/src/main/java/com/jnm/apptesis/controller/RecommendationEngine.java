@@ -33,20 +33,26 @@ public class RecommendationEngine {
     public static String getTempHumidityRecommendation(float temp, float humidity) {
         StringBuilder recommendation = new StringBuilder();
 
-        if (temp < 18) {
-            recommendation.append("🥶 Frío: Aumenta la calefacción. ");
-        } else if (temp > 26) {
-            recommendation.append("🥵 Calor: Mejora la ventilación o usa aire acondicionado. ");
+        if (temp < 16) {
+            recommendation.append("❄️ Ambiente frío: Se recomienda calefacción o abrigo. ");
+        } else if (temp < 19) {
+            recommendation.append("🥶 Fresco: Puede requerir ropa abrigada en interiores. ");
+        } else if (temp > 28) {
+            recommendation.append("🔥 Calor excesivo: Riesgo de estrés térmico. Ventila o hidrátate. ");
+        } else if (temp > 25) {
+            recommendation.append("🥵 Cálido: Mejora la ventilación para mayor confort. ");
         } else {
-            recommendation.append("✅ Temperatura confortable. ");
+            recommendation.append("✅ Zona de confort térmico. ");
         }
 
         if (humidity < 30) {
-            recommendation.append("Humedad baja: Usa humidificador para evitar sequedad.");
+            recommendation.append("💧 Aire muy seco: Puede irritar ojos y garganta.");
+        } else if (humidity > 70) {
+            recommendation.append("🌫️ Humedad alta: Riesgo de formación de moho y ácaros. Ventilar.");
         } else if (humidity > 60) {
-            recommendation.append("Humedad alta: Usa deshumidificador para prevenir moho.");
+            recommendation.append("⚠️ Humedad elevada: Sensación térmica aumentada.");
         } else {
-            recommendation.append("Humedad ideal.");
+            recommendation.append("✅ Humedad en rango óptimo.");
         }
 
         return recommendation.toString();
@@ -91,6 +97,44 @@ public class RecommendationEngine {
         } else {
             return "Humedad en rango confortable y saludable.";
         }
+    }
+    public static int getTempColor(float temp) {
+        if (temp < 16 || temp > 28) return 0xFFFF9800;
+        if (temp < 19 || temp > 25) return 0xFFFFC107;
+        return 0xFF4CAF50; // Verde (Confort)
+    }
+
+    public static int getHumidityColor(float humidity) {
+        if (humidity < 30 || humidity > 70) return 0xFFFF9800;
+        if (humidity > 60) return 0xFFFFC107;
+        return 0xFF4CAF50;
+    }
+
+    public static String getTempStatusTitle(float temp) {
+        if (temp < 16) return "FRIO";
+        if (temp < 19) return "FRESCO";
+        if (temp > 28) return "CALOR EXCESIVO";
+        if (temp > 25) return "CALOR";
+        return "CONFORTABLE";
+    }
+
+    public static String getHumidityStatusTitle(float humidity) {
+        if (humidity < 30) return "AIRE SECO";
+        if (humidity > 70) return "HUMEDAD ALTA";
+        if (humidity > 60) return "HUMEDAD ELEVADA";
+        return "HUMEDAD ÓPTIMA";
+    }
+
+    public static String getTempAction(float temp) {
+        if (temp < 19) return "• Usar calefacción o ropa abrigada.\n• Cerrar ventanas si hay corriente fría.";
+        if (temp > 25) return "• Aumentar ventilación o usar aire acondicionado.\n• Mantenerse hidratado.";
+        return "• No se requieren acciones.\n• Temperatura ideal para trabajar/descansar.";
+    }
+
+    public static String getHumidityAction(float humidity) {
+        if (humidity < 30) return "• Usar humidificador.\n• Beber agua frecuentemente.";
+        if (humidity > 60) return "• Usar deshumidificador.\n• Ventilar para evitar moho.";
+        return "• Humedad en rango saludable.";
     }
 
 

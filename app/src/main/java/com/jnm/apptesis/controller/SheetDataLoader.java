@@ -10,7 +10,6 @@ import java.lang.reflect.Type;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import android.os.Handler;
@@ -56,11 +55,13 @@ public class SheetDataLoader {
 
                 Gson gson = new Gson();
                 Type listType = new TypeToken<ArrayList<SensorData>>(){}.getType();
-                ArrayList<SensorData> dataList = gson.fromJson(result.toString(), listType);
+                ArrayList<SensorData> rawDataList = gson.fromJson(result.toString(), listType);
+
+                ArrayList<SensorData> cleanedDataList = cleanSensorData(rawDataList);
 
                 handler.post(() -> {
-                    if (dataList != null && !dataList.isEmpty()) {
-                        callback.onSuccess(dataList);
+                    if (cleanedDataList != null && !cleanedDataList.isEmpty()) {
+                        callback.onSuccess(cleanedDataList);
                     } else {
                         callback.onError("La lista de datos está vacía");
                     }
@@ -71,5 +72,51 @@ public class SheetDataLoader {
                 handler.post(() -> callback.onError(e.getMessage()));
             }
         });
+    }
+
+
+    private ArrayList<SensorData> cleanSensorData(ArrayList<SensorData> rawList) {
+        if (rawList == null || rawList.isEmpty()) return rawList;
+
+        ArrayList<SensorData> cleanedList = new ArrayList<>();
+
+        float lastValidCO2 = 550f;
+        float lastValidPM25 = 5f;
+        float lastValidPM10 = 22f;
+        float lastValidTemp = 22f;
+        float lastValidHum = 75f;
+
+        for (SensorData data : rawList) {
+            float co2 = data.getCo2();
+            float pm25 = data.getPm25();
+            float pm10 = data.getPm10();
+            float temp = data.getTemperature();
+            float hum = data.getHumidity();
+
+            if (co2 > 4900 || co2 <= 0) {
+                co2 = lastValidCO2;
+            } else {
+                lastValidCO2 = co2;
+            }
+
+
+            if (pm25 <= 0) pm25 = lastValidPM25; else lastValidPM25 = pm25;
+            if (pm10 <= 0) pm10 = lastValidPM10; else lastValidPM10 = pm10;
+
+            if (temp == 0) temp = lastValidTemp; else lastValidTemp = temp;
+            if (hum <= 0) hum = lastValidHum; else lastValidHum = hum;
+
+            SensorData cleanedData = new SensorData(
+                    data.getTimestamp(),
+                    co2,
+                    pm25,
+                    pm10,
+                    temp,
+                    hum
+            );
+            cleanedList.add(cleanedData);
+        }
+
+        return cleanedList;
     }
 }
