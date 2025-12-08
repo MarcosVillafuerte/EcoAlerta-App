@@ -25,6 +25,8 @@ android {
                 mapsApiKey: properties.getProperty('MAPS_API_KEY', 'DEFAULT_KEY')
         ]
 
+        buildConfigField "String", "GEMINI_API_KEY", "\"" + properties.getProperty("GEMINI_API_KEY", "") + "\""
+
     }
 
     buildTypes {
@@ -39,6 +41,7 @@ android {
     }
     buildFeatures {
         viewBinding true
+        buildConfig true
     }
     packagingOptions {
         exclude 'META-INF/DEPENDENCIES'
@@ -47,6 +50,7 @@ android {
         exclude 'META-INF/NOTICE'
         exclude 'META-INF/NOTICE.txt'
         exclude 'META-INF/ASL2.0'
+        exclude 'META-INF/INDEX.LIST'
     }
 }
 
@@ -82,5 +86,12 @@ dependencies {
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3'
 
     implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
+
+    implementation 'com.google.ai.client.generativeai:generativeai:0.9.0'
+
+    implementation 'com.google.guava:guava:31.1-android'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.7.3'
+
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.6.2'
 
 }

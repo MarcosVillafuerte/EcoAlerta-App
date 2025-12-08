@@ -25,42 +25,29 @@ import java.util.ArrayList;
 public class MainActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener {
 
     private ActivityMainBinding binding;
-    // Variable para mantener la lista de datos disponible para los fragmentos
     private ArrayList<SensorData> fullSensorDataList;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Configuración de ViewBinding
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        // Configurar la Toolbar
         setSupportActionBar(binding.includeToolbar.toolbar);
 
-        // ----------------------------------------------------------------
-        // SOLUCIÓN AL CRASH Y CARGA OFFLINE:
-        // Recuperamos los datos desde el Repositorio (Memoria RAM)
-        // Esto funciona tanto si vinieron de Internet como si vinieron del Caché
-        // ----------------------------------------------------------------
         fullSensorDataList = DataRepository.getInstance().getSensorData();
 
-        // Verificación de seguridad por si la lista está vacía
         if (fullSensorDataList == null || fullSensorDataList.isEmpty()) {
             Toast.makeText(this, "No hay datos cargados.", Toast.LENGTH_SHORT).show();
             fullSensorDataList = new ArrayList<>();
         } else {
-            // Opcional: Mensaje para confirmar que cargó (puedes borrarlo luego)
-            // Toast.makeText(this, "Datos cargados: " + fullSensorDataList.size(), Toast.LENGTH_SHORT).show();
+
         }
 
-        // Configurar el menú lateral (Navigation Drawer)
         setupNavigationDrawer();
 
-        // Configurar el botón de atrás
         setupBackPressHandler();
 
-        // Cargar el fragmento de Inicio por defecto si es la primera vez
         if (savedInstanceState == null) {
             navigateToFragment(new Inicio());
             binding.navView.setCheckedItem(R.id.nav_inicio);

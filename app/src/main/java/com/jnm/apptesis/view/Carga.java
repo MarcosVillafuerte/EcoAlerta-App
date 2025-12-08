@@ -116,8 +116,7 @@ public class Carga extends AppCompatActivity {
         }
     }
 
-    // --- DIÁLOGO CORREGIDO ---
-    // Este diálogo se llama cuando NO hay internet o la descarga FALLA
+
     private void showNoInternetDialog() {
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
                 .setTitle("Sin Conexión")
