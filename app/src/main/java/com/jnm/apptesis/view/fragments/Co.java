@@ -1,7 +1,6 @@
 package com.jnm.apptesis.view.fragments;
 
 import android.content.Intent;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -26,11 +25,11 @@ import com.github.mikephil.charting.data.Entry;
 import com.github.mikephil.charting.data.LineData;
 import com.github.mikephil.charting.data.LineDataSet;
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
-import com.github.mikephil.charting.formatter.ValueFormatter;
 import com.github.mikephil.charting.utils.Utils;
 import com.jnm.apptesis.R;
 import com.jnm.apptesis.controller.RecommendationEngine;
 import com.jnm.apptesis.controller.SheetDataLoader;
+import com.jnm.apptesis.controller.StatisticsHelper;
 import com.jnm.apptesis.databinding.FragmentCoBinding;
 import com.jnm.apptesis.model.DataRepository;
 import com.jnm.apptesis.model.SensorData;
@@ -39,7 +38,6 @@ import com.jnm.apptesis.view.RecommendationDetailActivity;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -82,16 +80,13 @@ public class Co extends Fragment {
         setupSwipeToRefresh();
         setupClickListeners();
 
-        // --- CAMBIO: Leer del Repositorio ---
         sensorDataList = DataRepository.getInstance().getSensorData();
 
         setupCharts();
 
         if (sensorDataList == null || sensorDataList.isEmpty()) {
-            Log.w(TAG, "Repositorio vacío en Co");
             clearUI();
         } else {
-            Log.d(TAG, "Datos en Co: " + sensorDataList.size());
             updateUI();
             updateCharts();
         }
@@ -114,7 +109,6 @@ public class Co extends Fragment {
         });
     }
 
-    // --- Carga Rápida JSON ---
     private void loadData() {
         if (binding != null) binding.swipeRefreshLayout.setRefreshing(true);
 
@@ -183,16 +177,12 @@ public class Co extends Fragment {
 
     private void updateUI() {
         List<SensorData> dailyData = filterDataForMostRecentDay(sensorDataList);
-        updateUI(dailyData);
-    }
-
-    private void updateUI(List<SensorData> dataList) {
-        if (dataList == null || dataList.isEmpty() || getContext() == null || binding == null) {
+        if (dailyData == null || dailyData.isEmpty() || getContext() == null || binding == null) {
             clearUI();
             return;
         }
 
-        SensorData lastData = dataList.get(dataList.size() - 1);
+        SensorData lastData = dailyData.get(dailyData.size() - 1);
         float currentCO2 = lastData.getCo2();
 
         if (isValidFloat(currentCO2)) {
@@ -216,26 +206,19 @@ public class Co extends Fragment {
             binding.tvCo2Status.setText("Sin datos");
             currentCo2Status = "SIN DATOS";
         }
-        updateStatistics(dataList);
+
+        // Usamos la nueva clase Helper
+        updateStatistics(dailyData);
     }
 
     private void updateStatistics(List<SensorData> dataList) {
         if (dataList == null || dataList.isEmpty() || binding == null) return;
 
-        float sum = 0, max = Float.NEGATIVE_INFINITY, min = Float.POSITIVE_INFINITY;
-        int count = 0;
-        for (SensorData data : dataList) {
-            float co2 = data.getCo2();
-            if (isValidFloat(co2)) {
-                sum += co2;
-                max = Math.max(max, co2);
-                min = Math.min(min, co2);
-                count++;
-            }
-        }
+        float avg = StatisticsHelper.calculateAverage(dataList, StatisticsHelper.SensorType.CO2);
+        float max = StatisticsHelper.findMax(dataList, StatisticsHelper.SensorType.CO2);
+        float min = StatisticsHelper.findMin(dataList, StatisticsHelper.SensorType.CO2);
 
-        if (count > 0) {
-            float avg = sum / count;
+        if (avg > 0 || max > 0) {
             binding.tvCo2Avg.setText(String.format(Locale.getDefault(), "%.0f ppm", avg));
             binding.tvCo2Max.setText(String.format(Locale.getDefault(), "%.0f ppm", max));
             binding.tvCo2Min.setText(String.format(Locale.getDefault(), "%.0f ppm", min));

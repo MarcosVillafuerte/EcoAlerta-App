@@ -3,9 +3,6 @@ package com.jnm.apptesis.view.fragments;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -18,7 +15,6 @@ import androidx.fragment.app.Fragment;
 
 import com.github.mikephil.charting.charts.LineChart;
 import com.github.mikephil.charting.charts.PieChart;
-import com.github.mikephil.charting.components.XAxis;
 import com.github.mikephil.charting.data.Entry;
 import com.github.mikephil.charting.data.LineData;
 import com.github.mikephil.charting.data.LineDataSet;
@@ -28,6 +24,7 @@ import com.github.mikephil.charting.data.PieEntry;
 import com.jnm.apptesis.R;
 import com.jnm.apptesis.controller.RecommendationEngine;
 import com.jnm.apptesis.controller.SheetDataLoader;
+import com.jnm.apptesis.controller.StatisticsHelper;
 import com.jnm.apptesis.databinding.FragmentPmBinding;
 import com.jnm.apptesis.model.DataRepository;
 import com.jnm.apptesis.model.SensorData;
@@ -178,24 +175,25 @@ public class Pm extends Fragment {
         } else if (currentPM25 < 35.4) { binding.tvPmStatus.setText("Calidad moderada"); currentPmStatus = "MODERADO";
         } else { binding.tvPmStatus.setText("Calidad dañina"); currentPmStatus = "MALO"; }
 
-        float sum_pm25 = 0, max_pm25 = Float.NEGATIVE_INFINITY, min_pm25 = Float.POSITIVE_INFINITY;
-        float sum_pm10 = 0, max_pm10 = Float.NEGATIVE_INFINITY, min_pm10 = Float.POSITIVE_INFINITY;
-        int count25 = 0, count10 = 0;
 
-        for (SensorData data : dailyData) {
-            if (!Float.isNaN(data.getPm25())) { sum_pm25 += data.getPm25(); max_pm25 = Math.max(max_pm25, data.getPm25()); min_pm25 = Math.min(min_pm25, data.getPm25()); count25++; }
-            if (!Float.isNaN(data.getPm10())) { sum_pm10 += data.getPm10(); max_pm10 = Math.max(max_pm10, data.getPm10()); min_pm10 = Math.min(min_pm10, data.getPm10()); count10++; }
+        float avg25 = StatisticsHelper.calculateAverage(dailyData, StatisticsHelper.SensorType.PM25);
+        float max25 = StatisticsHelper.findMax(dailyData, StatisticsHelper.SensorType.PM25);
+        float min25 = StatisticsHelper.findMin(dailyData, StatisticsHelper.SensorType.PM25);
+
+        float avg10 = StatisticsHelper.calculateAverage(dailyData, StatisticsHelper.SensorType.PM10);
+        float max10 = StatisticsHelper.findMax(dailyData, StatisticsHelper.SensorType.PM10);
+        float min10 = StatisticsHelper.findMin(dailyData, StatisticsHelper.SensorType.PM10);
+
+        if (avg25 > 0 || max25 > 0) {
+            binding.tvPm25Avg.setText(String.format(Locale.US, "%.1f", avg25));
+            binding.tvPm25Max.setText(String.format(Locale.US, "%.1f", max25));
+            binding.tvPm25Min.setText(String.format(Locale.US, "%.1f", min25));
         }
 
-        if (count25 > 0) {
-            binding.tvPm25Avg.setText(String.format(Locale.US, "%.1f", sum_pm25 / count25));
-            binding.tvPm25Max.setText(String.format(Locale.US, "%.1f", max_pm25));
-            binding.tvPm25Min.setText(String.format(Locale.US, "%.1f", min_pm25));
-        }
-        if (count10 > 0) {
-            binding.tvPm10Avg.setText(String.format(Locale.US, "%.1f", sum_pm10 / count10));
-            binding.tvPm10Max.setText(String.format(Locale.US, "%.1f", max_pm10));
-            binding.tvPm10Min.setText(String.format(Locale.US, "%.1f", min_pm10));
+        if (avg10 > 0 || max10 > 0) {
+            binding.tvPm10Avg.setText(String.format(Locale.US, "%.1f", avg10));
+            binding.tvPm10Max.setText(String.format(Locale.US, "%.1f", max10));
+            binding.tvPm10Min.setText(String.format(Locale.US, "%.1f", min10));
         }
     }
 

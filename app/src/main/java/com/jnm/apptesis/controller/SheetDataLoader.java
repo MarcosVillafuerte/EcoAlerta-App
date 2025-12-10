@@ -93,6 +93,10 @@ public class SheetDataLoader {
             float temp = data.getTemperature();
             float hum = data.getHumidity();
 
+            if (co2 > 4900) {
+                Log.w("PRUEBA_INTEGRACION", "¡ALERTA! Pico de error detectado: " + co2 + " ppm. Aplicando filtro de limpieza.");
+            }
+
             if (co2 > 4900 || co2 <= 0) {
                 co2 = lastValidCO2;
             } else {

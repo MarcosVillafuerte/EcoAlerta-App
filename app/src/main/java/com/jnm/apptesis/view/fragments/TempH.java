@@ -2,7 +2,6 @@ package com.jnm.apptesis.view.fragments;
 
 import android.content.Intent;
 import android.graphics.Color;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -24,11 +23,11 @@ import com.github.mikephil.charting.data.Entry;
 import com.github.mikephil.charting.data.LineData;
 import com.github.mikephil.charting.data.LineDataSet;
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
-import com.github.mikephil.charting.formatter.ValueFormatter;
 import com.github.mikephil.charting.utils.Utils;
 import com.jnm.apptesis.R;
 import com.jnm.apptesis.controller.RecommendationEngine;
 import com.jnm.apptesis.controller.SheetDataLoader;
+import com.jnm.apptesis.controller.StatisticsHelper;
 import com.jnm.apptesis.databinding.FragmentTempHBinding;
 import com.jnm.apptesis.model.DataRepository;
 import com.jnm.apptesis.model.SensorData;
@@ -37,7 +36,6 @@ import com.jnm.apptesis.view.RecommendationDetailActivity;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -180,7 +178,6 @@ public class TempH extends Fragment {
         }
     }
 
-    // --- ESTADÍSTICAS CORREGIDAS (PROBLEMA 2) ---
     private void updateUI() {
         List<SensorData> dailyData = filterDataForMostRecentDay(sensorDataList);
         if (dailyData.isEmpty() || getContext() == null || binding == null) {
@@ -196,9 +193,9 @@ public class TempH extends Fragment {
         if (isValidFloat(currentTemp)) {
             currentTempValue = String.format(Locale.US, "%.1f °C", currentTemp);
             binding.tvTempCurrent.setText(currentTempValue);
-            if (currentTemp > 25) { currentTempStatus = "MALO"; binding.tvTempHStatus.setText("Temperatura alta"); }
-            else if (currentTemp < 18) { currentTempStatus = "MALO"; binding.tvTempHStatus.setText("Temperatura baja"); }
-            else { currentTempStatus = "BUENO"; binding.tvTempHStatus.setText("Condiciones confortables"); }
+            // Usamos el Helper de RecommendationEngine para el estado también
+            currentTempStatus = RecommendationEngine.getTempStatusTitle(currentTemp);
+            binding.tvTempHStatus.setText(currentTempStatus);
             binding.tvTempRecommendation.setText(RecommendationEngine.getTempRecommendation(currentTemp));
         } else {
             currentTempValue = "-- °C"; currentTempStatus = "SIN DATOS";
@@ -210,7 +207,7 @@ public class TempH extends Fragment {
         if (isValidFloat(currentHumidity)) {
             currentHumidityValue = String.format(Locale.US, "%.1f %%", currentHumidity);
             binding.tvHumidityCurrent.setText(currentHumidityValue);
-            currentHumidityStatus = (currentHumidity > 70 || currentHumidity < 30) ? "MALO" : "BUENO";
+            currentHumidityStatus = RecommendationEngine.getHumidityStatusTitle(currentHumidity);
             binding.tvHumidityRecommendation.setText(RecommendationEngine.getHumidityRecommendation(currentHumidity));
         } else {
             currentHumidityValue = "-- %"; currentHumidityStatus = "SIN DATOS";
@@ -218,29 +215,24 @@ public class TempH extends Fragment {
             binding.tvHumidityRecommendation.setText("Datos insuficientes.");
         }
 
-        // --- Tarjeta de Estadísticas (CON MAX/MIN AHORA) ---
-        float tempSum = 0, tempMax = Float.NEGATIVE_INFINITY, tempMin = Float.POSITIVE_INFINITY;
-        float humiditySum = 0, humidityMax = Float.NEGATIVE_INFINITY, humidityMin = Float.POSITIVE_INFINITY;
-        int tempCount = 0, humidityCount = 0;
+        float avgTemp = StatisticsHelper.calculateAverage(dailyData, StatisticsHelper.SensorType.TEMPERATURE);
+        float maxTemp = StatisticsHelper.findMax(dailyData, StatisticsHelper.SensorType.TEMPERATURE);
+        float minTemp = StatisticsHelper.findMin(dailyData, StatisticsHelper.SensorType.TEMPERATURE);
 
-        for (SensorData data : dailyData) {
-            float temp = data.getTemperature();
-            if (isValidFloat(temp)) { tempSum += temp; tempMax = Math.max(tempMax, temp); tempMin = Math.min(tempMin, temp); tempCount++; }
-            float humidity = data.getHumidity();
-            if (isValidFloat(humidity)) { humiditySum += humidity; humidityMax = Math.max(humidityMax, humidity); humidityMin = Math.min(humidityMin, humidity); humidityCount++; }
+        float avgHum = StatisticsHelper.calculateAverage(dailyData, StatisticsHelper.SensorType.HUMIDITY);
+        float maxHum = StatisticsHelper.findMax(dailyData, StatisticsHelper.SensorType.HUMIDITY);
+        float minHum = StatisticsHelper.findMin(dailyData, StatisticsHelper.SensorType.HUMIDITY);
+
+        if (avgTemp > 0 || maxTemp > 0) {
+            binding.tvTempAvg.setText(String.format(Locale.US, "%.1f °C", avgTemp));
+            binding.tvTempMax.setText(String.format(Locale.US, "%.1f °C", maxTemp));
+            binding.tvTempMin.setText(String.format(Locale.US, "%.1f °C", minTemp));
         }
 
-        // Mostrar estadísticas de Temperatura
-        if (tempCount > 0) {
-            binding.tvTempAvg.setText(String.format(Locale.US, "%.1f °C", (tempSum / tempCount)));
-            binding.tvTempMax.setText(String.format(Locale.US, "%.1f °C", tempMax));
-            binding.tvTempMin.setText(String.format(Locale.US, "%.1f °C", tempMin));
-        }
-        // Mostrar estadísticas de Humedad
-        if (humidityCount > 0) {
-            binding.tvHumidityAvg.setText(String.format(Locale.US, "%.1f %%", (humiditySum / humidityCount)));
-            binding.tvHumidityMax.setText(String.format(Locale.US, "%.1f %%", humidityMax));
-            binding.tvHumidityMin.setText(String.format(Locale.US, "%.1f %%", humidityMin));
+        if (avgHum > 0 || maxHum > 0) {
+            binding.tvHumidityAvg.setText(String.format(Locale.US, "%.1f %%", avgHum));
+            binding.tvHumidityMax.setText(String.format(Locale.US, "%.1f %%", maxHum));
+            binding.tvHumidityMin.setText(String.format(Locale.US, "%.1f %%", minHum));
         }
     }
 
